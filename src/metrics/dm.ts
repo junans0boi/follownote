@@ -1,7 +1,9 @@
 import type { Thread } from '../parse/types'
 import { isGroup } from './vanished'
 
-// 기준값. #21에서 실데이터로 다시 확인한다. 화면 문구(views/dm.ts criteria)도 이 값에서 만든다.
+// 기준값. 화면 문구(views/dm.ts criteria)도 이 값에서 만든다.
+// 실데이터 두 계정 분포로 확인해 그대로 둔다(근거 docs/calibration.md): 3~6시간에서 "먼저 말 건" 비율이 안정적이고,
+// 24시간 안에 답장의 88~96%가 들고, 50개는 1:1 메시지 수 상위 4분의 1 경계, 90일이면 멀어진 사람이 1:1 상대의 8~15%다.
 export const DM_DEFAULTS = { sessionGapHours: 6, replyCapHours: 24, driftMinMessages: 50, driftQuietDays: 90 }
 export type DmOptions = typeof DM_DEFAULTS
 
@@ -45,7 +47,7 @@ function median(xs: number[]): number | null {
 }
 
 /**
- * 1:1 대화 상대별 지표. 단체방과 메시지가 없는 대화는 빠진다. 정렬은 total 내림차순.
+ * 1:1 대화 상대별 지표. 단체방, 메시지가 없는 대화, 나와의 채팅(상대가 나뿐)은 빠진다. 정렬은 total 내림차순.
  * - 세션: 첫 메시지, 또는 직전 메시지와 sessionGapHours 이상 떨어진 메시지에서 시작. 시작한 사람은 그 메시지의 발신자.
  * - 답장 시간: 발신자가 바뀌는 지점의 시간 차. replyCapHours를 넘으면 제외. 현재 메시지가 내 것이면 내 답장.
  * - 멀어짐: total >= driftMinMessages 이고 exportedAt - last >= driftQuietDays.
@@ -95,6 +97,7 @@ export function dmStats(threads: Thread[], meName: string, exportedAt: number, o
         drifted: total >= o.driftMinMessages && exportedAt - last >= o.driftQuietDays * 86_400e3,
       }
     })
+    .filter((s) => s.partner !== meName)
     .sort((a, b) => b.total - a.total)
 }
 

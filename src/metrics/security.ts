@@ -1,10 +1,10 @@
 // 보안 점검 지표. 순수 함수만 둔다. IP로 위치를 조회하지 않는다(네트워크 요청 0건).
 import type { ExportData, LoginEvent, PrivacyEvent, ProfileChange, StatusEvent } from '../parse/types'
 
-/** 판정 기준. 화면에 그대로 표기한다. 실데이터로 조정하는 것은 #21. */
+/** 판정 기준. 화면에 그대로 표기한다. 근거는 docs/calibration.md(#21). */
 export const SECURITY_DEFAULTS = {
   /** 기기 그룹(또는 IP 대역)이 나타난 서로 다른 날짜 수가 이 값 이하면 드문 기기(드문 IP)다. */
-  rareMaxDays: 2,
+  rareMaxDays: 1, // 2이면 로그인 기록이 적은 계정에서 기기 그룹 7개 중 4개가 드물어졌다(실데이터)
 }
 
 /** 시간대 표의 열: 6시간씩 4칸. 행은 월~일. */

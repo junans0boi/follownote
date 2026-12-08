@@ -90,7 +90,21 @@ test('비슷한 기기는 한 기기 그룹, 드문 기기는 맨 앞에 rare로
   expect(r.devices[0].ips).toEqual(['198.51.100.7'])
   expect(r.rareIps).toEqual(['198.51.100.7'])
   expect(r.events[0].ts).toBe(T0 + 9 * DAY) // 시간 내림차순
-  expect(SECURITY_DEFAULTS.rareMaxDays).toBe(2)
+  expect(SECURITY_DEFAULTS.rareMaxDays).toBe(1)
+})
+
+test('기본 기준: 하루만 나타난 기기 그룹만 드물다. 이틀 나타나면 드물지 않다', () => {
+  const logins = [
+    { ts: T0, ip: '203.0.113.5', ua: UA.iosApp },
+    { ts: T0 + 5 * DAY, ip: '203.0.113.6', ua: UA.iosApp },
+    { ts: T0 + 3 * DAY, ip: '198.51.100.7', ua: UA.winEdge },
+  ]
+  const r = securityReport(parseExport(makeExport({ logins })))!
+  expect(r.devices.map((g) => [g.device, g.days, g.rare])).toEqual([
+    ['Windows · Edge', 1, true],
+    ['iPhone · Instagram 앱', 2, false],
+  ])
+  expect(r.rareIps).toEqual(['198.51.100.7'])
 })
 
 test('드문 IP는 같은 대역(IPv4 앞 두 자리)이 나타난 날짜 수로 판정한다', () => {

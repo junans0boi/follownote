@@ -6,7 +6,7 @@ const SHOWN = 30 // 긴 목록은 처음에 이만큼만 보여 준다
 const when = (ts: number): string =>
   new Date(ts * 1000).toLocaleString('ko-KR', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 const day = (ts: number): string => new Date(ts * 1000).toLocaleDateString('ko-KR')
-const RARE_RULE = `나타난 날이 ${SECURITY_DEFAULTS.rareMaxDays}일 이하`
+const RARE_RULE = SECURITY_DEFAULTS.rareMaxDays === 1 ? '나타난 날이 하루뿐' : `나타난 날이 ${SECURITY_DEFAULTS.rareMaxDays}일 이하`
 
 /** 보안 탭: 기기 그룹(드문 기기 강조), 로그인·로그아웃 기록, 로그인 시간대 표, 계정 변경 이력. IP로 위치를 찾지 않는다. */
 export function renderSecurity(el: HTMLElement, d: ExportData): void {
