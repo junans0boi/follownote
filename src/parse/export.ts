@@ -1,4 +1,5 @@
 import type { ExportData, FollowEntry } from './types'
+import type { Message, Thread } from './types'
 
 /**
  * 파일 하나를 맡는 파서.
@@ -59,7 +60,11 @@ export function parseExport(json: Map<string, unknown>): ExportData {
       if (Array.isArray(body)) p.apply(d, body, path)
     }
   }
+  // DM은 한 대화의 여러 파일을 함께 봐야 해서 PARSERS(파일 하나씩)가 아니라 경로 전체로 읽는다.
+  d.threads = parseThreads(json)
+  if (d.threads) d.me.name = dmSelf(d.threads, d.me)
   const times = [...(d.followers ?? []), ...(d.following ?? [])].map((f) => f.since * 1000)
+  for (const t of d.threads ?? []) for (const m of t.messages) times.push(m.ts)
   d.exportedAt = times.reduce((a, b) => Math.max(a, b), 0)
   return d
 }
@@ -78,4 +83,60 @@ function followEntries(list: unknown, pick: (entry: Obj, data: Obj) => unknown):
     const username = str(pick(e, s))
     return username ? [{ username, since: Number(s.timestamp) || 0 }] : []
   })
+}
+
+/** 사라진 상대의 표시 이름. 내보내기 언어에 따라 다르다. */
+export const VANISHED_NAMES = ['Instagram 사용자', 'Instagram User']
+
+// your_instagram_activity/messages/<함>/<폴더>/message_N.json. 낱개 JSON은 경로가 없어 DM을 읽지 않는다.
+const DM_PATH = /(?:^|\/)messages\/(inbox|message_requests)\/([^/]+)\/message_\d+\.json$/
+
+/** DM 파일을 대화별로 합치고 메시지를 시간 오름차순으로 정렬한다. DM 파일이 하나도 없으면 null. */
+function parseThreads(json: Map<string, unknown>): Thread[] | null {
+  const threads = new Map<string, Thread>()
+  for (const [path, value] of json) {
+    const hit = DM_PATH.exec(path)
+    const v = obj(value)
+    if (!hit || !Array.isArray(v.messages)) continue
+    const [, box, folder] = hit
+    let t = threads.get(`${box}/${folder}`)
+    if (!t) {
+      t = {
+        id: /_(\d+)$/.exec(folder)?.[1] ?? folder,
+        folder,
+        box: box as Thread['box'],
+        title: str(v.title),
+        participants: arr(v.participants).map((p) => str(obj(p).name)).filter(Boolean),
+        messages: [],
+      }
+      threads.set(`${box}/${folder}`, t)
+    }
+    for (const x of v.messages) {
+      const e = obj(x)
+      const ts = Number(e.timestamp_ms)
+      if (!Number.isFinite(ts)) continue
+      const m: Message = { sender: str(e.sender_name), ts }
+      if (typeof e.content === 'string') m.text = e.content
+      t.messages.push(m)
+    }
+  }
+  if (threads.size === 0) return null
+  for (const t of threads.values()) t.messages.sort((a, b) => a.ts - b.ts)
+  return [...threads.values()]
+}
+
+/**
+ * DM에서 "나"로 표시되는 이름. 실데이터에서 계정에 따라 내 정보의 이름(Name)이기도, 아이디이기도 했다.
+ * 둘 다 DM에 없으면 가장 많은 대화에 나오는 이름을 쓴다(사라진 상대 이름은 제외).
+ */
+function dmSelf(threads: Thread[], me: ExportData['me']): string {
+  const seen = new Map<string, number>()
+  for (const t of threads)
+    for (const n of new Set([...t.participants, ...t.messages.map((m) => m.sender)])) seen.set(n, (seen.get(n) ?? 0) + 1)
+  if (me.name && seen.has(me.name)) return me.name
+  if (me.username && seen.has(me.username)) return me.username
+  let best = me.name
+  let most = 0
+  for (const [n, c] of seen) if (c > most && !VANISHED_NAMES.includes(n)) [best, most] = [n, c]
+  return best
 }

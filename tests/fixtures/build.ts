@@ -18,6 +18,18 @@ export const PATHS = {
   threadsFollowers: 'your_instagram_activity/threads/followers.json',
   threadsFollowing: 'your_instagram_activity/threads/following.json',
   threadsPersonal: 'your_instagram_activity/threads/personal_information.json',
+  message: (box: string, folder: string, n: number) => `your_instagram_activity/messages/${box}/${folder}/message_${n}.json`,
+}
+
+/** DM 대화 하나. 메시지는 [보낸 사람, 시각(ms), 텍스트?]. 텍스트를 빼면 사진·공유처럼 content가 없는 메시지가 된다. */
+export interface DmThreadOpt {
+  folder: string // 실데이터처럼 '<표시이름 로마자>_<숫자>'
+  box?: 'inbox' | 'message_requests' // 기본 inbox
+  participants: string[]
+  title?: string // 기본 participants[0]
+  messages: [sender: string, ts: number, text?: string][]
+  /** 파일별 메시지 수. [2,1]이면 최신 2개가 message_1, 나머지 1개가 message_2. 기본은 파일 하나 */
+  split?: number[]
 }
 
 export interface ExportOpts {
@@ -30,6 +42,8 @@ export interface ExportOpts {
   omit?: ('followers' | 'following' | 'personal')[]
   /** Threads 앱의 같은 이름 파일(followers.json 등)도 넣는다. 내용은 Instagram 값과 다르다. */
   threadsApp?: boolean
+  /** DM 대화. 없으면 messages 폴더가 없는 내보내기다. */
+  dms?: DmThreadOpt[]
 }
 
 const DAY = 86_400
@@ -80,6 +94,28 @@ export function makeExport(opts: ExportOpts = {}): Map<string, unknown> {
     m.set(PATHS.threadsFollowers, { text_post_app_text_post_app_followers: others.map(listEntry) })
     m.set(PATHS.threadsFollowing, { text_post_app_text_post_app_following: others.map(listEntry) })
     m.set(PATHS.threadsPersonal, { text_post_app_text_post_app_profile: profile('threads.other', '다른 이름') })
+  }
+  for (const t of opts.dms ?? []) {
+    const box = t.box ?? 'inbox'
+    // 실데이터는 파일 안에서도, 파일 사이에서도 최신 메시지가 먼저다.
+    const msgs = [...t.messages].sort((a, b) => b[1] - a[1])
+    let at = 0
+    ;(t.split ?? [msgs.length]).forEach((count, n) => {
+      m.set(PATHS.message(box, t.folder, n + 1), {
+        participants: t.participants.map((p) => ({ name: p })),
+        messages: msgs.slice(at, (at += count)).map(([sender, ts, text]) => ({
+          sender_name: sender,
+          timestamp_ms: ts,
+          ...(text === undefined ? {} : { content: text }),
+          is_geoblocked_for_viewer: false,
+          is_unsent_image_by_messenger_kid_parent: false,
+        })),
+        title: t.title ?? t.participants[0],
+        is_still_participant: true,
+        thread_path: `${box}/${t.folder}`,
+        magic_words: [],
+      })
+    })
   }
   return m
 }
