@@ -82,7 +82,7 @@ export function mountShell(root: HTMLElement): Shell {
     },
     hideTabs() {
       nav.hidden = true
-      delete document.body.dataset.tab
+      document.body.dataset.tab = 'start' // 시작 화면도 요약처럼 머리글을 파랗게 칠한다
       document.title = '팔로우노트'
     },
     setAction(el) {

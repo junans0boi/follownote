@@ -1,4 +1,4 @@
-import { button, h, panel } from './components'
+import { button, h } from './components'
 import { previousPicker } from './views/compare'
 
 export interface StartScreen {
@@ -63,21 +63,32 @@ export function mountStart(root: HTMLElement, onFiles: (current: File[], previou
     h(
       'div',
       { class: 'start' },
-      h('h1', { class: 'start__title', text: '내 팔로워와 팔로잉을 이 기기에서 확인하세요', attrs: { tabindex: '-1' } }),
-      h('p', { class: 'privacy' }, h('span', { class: 'privacy__dot', attrs: { 'aria-hidden': 'true' } }), '데이터는 이 기기 밖으로 나가지 않습니다'),
-      drop,
-      errorSlot,
-      previous.el,
-      panel(
-        h('h2', { class: 'panel__title', text: '내보내기 파일 받는 법' }),
+      // 요약과 같은 파란 머리(.hero)와 흰 시트(.sheet). 좁은 화면에서는 머리글부터 파랗게 이어진다
+      h(
+        'section',
+        { class: 'hero start__hero' },
+        h('h1', { class: 'start__title', text: '내 팔로워와 팔로잉을 이 기기에서 확인하세요', attrs: { tabindex: '-1' } }),
+        h('p', { class: 'privacy' }, h('span', { class: 'privacy__dot', attrs: { 'aria-hidden': 'true' } }), '데이터는 이 기기 밖으로 나가지 않습니다'),
+        drop,
+        errorSlot,
+      ),
+      h(
+        'div',
+        { class: 'sheet' },
         h(
-          'ol',
-          { class: 'steps' },
-          h('li', { text: 'Instagram 앱의 계정 센터에서 "내 정보 다운로드"를 엽니다.' }),
-          h('li', {}, '형식은 ', h('strong', { text: 'JSON' }), ', 기간은 ', h('strong', { text: '"전체"' }), '를 고릅니다.'),
-          h('li', {}, '"팔로워 및 팔로잉"을 고릅니다. DM 분석까지 원하면 ', h('strong', { text: '"메시지"' }), '도 함께 고릅니다.'),
-          h('li', {}, '준비되면 알림이 옵니다. 다운로드 링크는 ', h('strong', { text: '4일 뒤 만료' }), '되니 그 안에 받아 두세요.'),
+          'section',
+          { class: 'sheet__head' },
+          h('h2', { class: 'sheet__title', text: '내보내기 파일 받는 법' }),
+          h(
+            'ol',
+            { class: 'steps' },
+            h('li', { text: 'Instagram 앱의 계정 센터에서 "내 정보 다운로드"를 엽니다.' }),
+            h('li', {}, '형식은 ', h('strong', { text: 'JSON' }), ', 기간은 ', h('strong', { text: '"전체"' }), '를 고릅니다.'),
+            h('li', {}, '"팔로워 및 팔로잉"을 고릅니다. DM 분석까지 원하면 ', h('strong', { text: '"메시지"' }), '도 함께 고릅니다.'),
+            h('li', {}, '준비되면 알림이 옵니다. 다운로드 링크는 ', h('strong', { text: '4일 뒤 만료' }), '되니 그 안에 받아 두세요.'),
+          ),
         ),
+        previous.el,
       ),
     ),
   )

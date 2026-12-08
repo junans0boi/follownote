@@ -155,7 +155,7 @@ a {
 }
 /* 요약 탭(좁은 화면)은 머리글부터 파란 머리 영역이 이어진다. 배경은 맨 아래 요약 머리 절에서 */
 body[data-tab='summary'] .tabs__link:not([aria-current='page']),
-body[data-tab='summary'] .brand__tag {
+body:is([data-tab='summary'], [data-tab='start']) .brand__tag {
   color: var(--on-pastel-muted); /* 파랑 위 6.0:1 */
 }
 .header__inner {
@@ -426,11 +426,12 @@ body[data-tab='summary'] .brand__tag {
 
 .start {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-5); /* 좁은 화면에서 시트가 머리를 덮는 계산(.sheet margin)이 이 간격을 전제한다 */
 }
 .start__title {
-  font-size: var(--text-h1);
+  font-size: clamp(1.875rem, 8vw, 2.5rem);
   font-weight: var(--weight-black);
+  line-height: 1.2;
   letter-spacing: var(--tracking-tight);
 }
 .privacy {
@@ -438,9 +439,9 @@ body[data-tab='summary'] .brand__tag {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
+  padding: var(--space-2) 14px;
   border-radius: var(--radius-pill);
-  background: var(--pastel-mint);
+  background: var(--color-canvas);
   font-size: var(--text-secondary);
   font-weight: var(--weight-semibold);
   color: var(--color-text);
@@ -457,9 +458,9 @@ body[data-tab='summary'] .brand__tag {
   display: grid;
   justify-items: center;
   gap: var(--space-2);
-  padding: var(--space-7) var(--space-4);
+  padding: var(--space-6) var(--space-4);
   text-align: center;
-  background: var(--color-raised);
+  background: var(--color-canvas);
   border: 2px dashed #b9c1d0;
   border-radius: var(--radius);
 }
@@ -1339,10 +1340,10 @@ body[data-tab='summary'] .brand__tag {
 
 /* 좁은 화면: 파란 머리가 머리글부터 화면 끝까지 이어지고, 흰 시트가 둥근 위 모서리로 덮는다 */
 @media (max-width: 41.99rem) {
-  body[data-tab='summary'] .header {
+  body:is([data-tab='summary'], [data-tab='start']) .header {
     background: var(--pastel-blue);
   }
-  body[data-tab='summary'] .content {
+  body:is([data-tab='summary'], [data-tab='start']) .content {
     padding-top: 0;
   }
   .hero {
@@ -1360,11 +1361,11 @@ body[data-tab='summary'] .brand__tag {
   }
 }
 @media (min-width: 42rem) {
-  body[data-tab='summary'] .header {
+  body:is([data-tab='summary'], [data-tab='start']) .header {
     background: var(--color-canvas);
   }
   body[data-tab='summary'] .tabs__link:not([aria-current='page']),
-  body[data-tab='summary'] .brand__tag {
+  body:is([data-tab='summary'], [data-tab='start']) .brand__tag {
     color: #6b7280;
   }
 }
@@ -1385,4 +1386,50 @@ body[data-tab='summary'] .brand__tag {
 .stat-grid--pastel .stat__label,
 .stat-grid--pastel .stat__value--none {
   color: var(--on-pastel-muted);
+}
+
+/* ---------- 시작 화면: 파란 머리 안의 흰 업로드 카드, 번호 단계 ---------- */
+.start__hero {
+  justify-items: stretch;
+}
+.start__hero .panel {
+  background: var(--color-canvas); /* 결과로 돌아가기·새로 고침 안내 */
+}
+.start__hero .dropzone .btn--primary {
+  min-height: 52px;
+  padding: 0 var(--space-6);
+  font-size: var(--text-body);
+}
+@media (pointer: coarse) {
+  /* 터치 기기에는 끌어다 놓기가 없으니 점선 대신 평범한 흰 카드 */
+  .start__hero .dropzone {
+    border-color: transparent;
+  }
+}
+.start .steps {
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  gap: var(--space-4);
+  font-size: var(--text-body);
+}
+.start .steps li {
+  counter-increment: step;
+  position: relative;
+  min-height: 28px;
+  padding: 2px 0 0 40px; /* li 안에 글과 <strong>이 섞여 있어 grid 대신 번호를 띄워 둔다 */
+}
+.start .steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--pastel-blue);
+  font-size: var(--text-secondary);
+  font-weight: var(--weight-heavy);
 }
