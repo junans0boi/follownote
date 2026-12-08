@@ -1368,3 +1368,21 @@ body[data-tab='summary'] .brand__tag {
     color: #6b7280;
   }
 }
+
+/* 비교 탭 지표: 요약과 같은 파스텔 칸 */
+.stat-grid--pastel .stat:nth-child(4n + 1) {
+  background: var(--pastel-mint);
+}
+.stat-grid--pastel .stat:nth-child(4n + 2) {
+  background: var(--pastel-peach);
+}
+.stat-grid--pastel .stat:nth-child(4n + 3) {
+  background: var(--pastel-lemon);
+}
+.stat-grid--pastel .stat:nth-child(4n + 4) {
+  background: var(--pastel-blue);
+}
+.stat-grid--pastel .stat__label,
+.stat-grid--pastel .stat__value--none {
+  color: var(--on-pastel-muted);
+}

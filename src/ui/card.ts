@@ -16,7 +16,9 @@ export function drawCard(canvas: HTMLCanvasElement, c: CardData): void {
   canvas.height = CARD_H
   const ctx = canvas.getContext('2d')!
   const font = token('--font-sans')
-  const color = { canvas: token('--color-canvas'), raised: token('--color-raised'), text: token('--color-text'), muted: token('--color-muted'), border: token('--color-border-strong'), accent: token('--color-accent') }
+  const color = { canvas: token('--color-canvas'), text: token('--color-text'), muted: token('--color-muted'), onPastel: token('--on-pastel-muted') }
+  // 요약 화면의 파스텔 칸과 같은 색을 차례로 쓴다
+  const pastels = ['--pastel-blue', '--pastel-mint', '--pastel-peach', '--pastel-lemon'].map(token)
   const M = 96 // 좌우 여백
   const W = CARD_W - 2 * M
   const text = (s: string, x: number, y: number, size: number, weight: number, fill: string, align: CanvasTextAlign = 'left') => {
@@ -29,33 +31,28 @@ export function drawCard(canvas: HTMLCanvasElement, c: CardData): void {
   ctx.fillStyle = color.canvas
   ctx.fillRect(0, 0, CARD_W, CARD_H)
 
-  // 머리: 강조색 막대 하나 + 제품명
-  ctx.fillStyle = color.accent
-  ctx.fillRect(M, 160, 72, 8)
-  text('팔로우노트', M, 268, 64, 600, color.text)
-  text('for Instagram', M, 332, 36, 400, color.muted)
+  // 머리: 제품명
+  text('팔로우노트', M, 248, 72, 900, color.text)
+  text('for Instagram', M, 312, 36, 700, color.muted)
 
-  // 지표 면: 이름표 / 큰 숫자 / 보조 설명
+  // 지표 칸: 이름표 / 큰 숫자 / 보조 설명
   const lines = cardLines(c)
   const PH = 300
   const GAP = 32 // 4줄(이름 포함)이어도 400~1696 안에 들어가 바닥글(1760~)과 겹치지 않는다
   let y = Math.max(400, (CARD_H - lines.length * PH - (lines.length - 1) * GAP) / 2)
-  for (const l of lines) {
-    ctx.fillStyle = color.raised
-    ctx.strokeStyle = color.border
-    ctx.lineWidth = 2
+  lines.forEach((l, i) => {
+    ctx.fillStyle = pastels[i % pastels.length]
     ctx.beginPath()
-    ctx.roundRect(M, y, W, PH, 32)
+    ctx.roundRect(M, y, W, PH, 48)
     ctx.fill()
-    ctx.stroke()
-    text(l.label, M + 56, y + 84, 40, 500, color.muted)
-    text(l.value, M + 56, y + 200, l.value.length > 8 ? 88 : 120, 600, color.text)
-    if (l.note) text(l.note, M + 56, y + 260, 34, 400, color.muted)
+    text(l.label, M + 56, y + 84, 40, 700, color.onPastel)
+    text(l.value, M + 56, y + 204, l.value.length > 8 ? 88 : 128, 900, color.text)
+    if (l.note) text(l.note, M + 56, y + 262, 34, 600, color.onPastel)
     y += PH + GAP
-  }
+  })
 
-  text('Instagram 내보내기 파일을 이 기기에서만 분석했어요', CARD_W / 2, CARD_H - 160, 30, 400, color.muted, 'center')
-  text('Meta·Instagram과 무관', CARD_W / 2, CARD_H - 110, 30, 400, color.muted, 'center')
+  text('Instagram 내보내기 파일을 이 기기에서만 분석했어요', CARD_W / 2, CARD_H - 160, 30, 600, color.muted, 'center')
+  text('Meta·Instagram과 무관', CARD_W / 2, CARD_H - 110, 30, 600, color.muted, 'center')
 }
 
 const toPng = (canvas: HTMLCanvasElement): Promise<Blob | null> => new Promise((r) => canvas.toBlob(r, 'image/png'))

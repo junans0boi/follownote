@@ -204,13 +204,15 @@ const noFollowData = () => emptyState('비교하지 않았어요', '이전 기�
 // shortcut: 목록을 한 번에 다 그린다. 2~4주 간격 비교에서는 짧다. 수천 명이 나오는 경우가 보이면 follow.ts처럼 나눠 그린다.
 function diffSections(r: Extract<ReturnType<typeof compareWith>, { kind: 'diff' }>): HTMLElement[] {
   const { newFollowers, unfollowed, goneBoth, newlyVanished } = r.diff
+  const grid = statGrid(
+    stat('새 팔로워', newFollowers?.length ?? null),
+    stat('언팔', unfollowed?.length ?? null),
+    stat('양쪽에서 함께 사라진 사람', goneBoth?.length ?? null),
+    stat('새로 사라진 대화', newlyVanished?.length ?? null),
+  )
+  grid.classList.add('stat-grid--pastel')
   return [
-    statGrid(
-      stat('새 팔로워', newFollowers?.length ?? null),
-      stat('언팔', unfollowed?.length ?? null),
-      stat('양쪽에서 함께 사라진 사람', goneBoth?.length ?? null),
-      stat('새로 사라진 대화', newlyVanished?.length ?? null),
-    ),
+    grid,
     panel(
       head('새 팔로워', newFollowers?.length ?? null),
       newFollowers
