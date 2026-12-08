@@ -99,3 +99,18 @@ export const viewTitle = (text: string): HTMLHeadingElement => h('h2', { class: 
 
 /** 테두리가 있는 면. 목록·안내 묶음을 담는다. */
 export const panel = (...children: Child[]): HTMLElement => h('section', { class: 'panel' }, ...children)
+
+/** DM이 없는 내보내기(threads === null)에서 DM 관련 탭이 보여줄 빈 상태. 메시지까지 포함해 다시 받는 법을 안내한다. */
+export function noDmData(): HTMLElement {
+  return emptyState(
+    'DM 데이터 없음',
+    '이 내보내기에는 메시지가 들어 있지 않아요. 아래처럼 다시 받아서 올리면 볼 수 있어요.',
+    h(
+      'ol',
+      { class: 'steps' },
+      h('li', { text: 'Instagram 계정 센터에서 "내 정보 다운로드"를 다시 요청합니다.' }),
+      h('li', {}, '받을 정보에 ', h('strong', { text: '"메시지"' }), '를 포함하고, 형식은 JSON, 기간은 "전체"를 고릅니다.'),
+      h('li', { text: '받은 ZIP을 "다른 파일 열기"로 올립니다.' }),
+    ),
+  )
+}
