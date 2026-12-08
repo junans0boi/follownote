@@ -13,6 +13,7 @@ import { renderVanished } from './ui/views/vanished'
 import { renderSecurity } from './ui/views/security'
 import { renderDm } from './ui/views/dm'
 import { prepareCompare, renderCompare } from './ui/views/compare'
+import { cardButton } from './ui/card'
 
 // 탭별 화면. 여기에 든 탭만 내비게이션에 보인다. 이후 티켓은 줄을 더한다.
 const VIEWS: Partial<Record<Tab, (el: HTMLElement, d: ExportData) => void>> = {
@@ -51,6 +52,7 @@ async function analyze(files: File[], previous: File[] = []): Promise<void> {
     await prepareCompare(d, previous, (read, total) => start.setProgress(total ? read / total : 1))
     data = d
     shell.setAction(button('다른 파일 열기', showStart, 'quiet'))
+    document.querySelector('.header__action')?.prepend(cardButton(d)) // 결과 카드(#20). setAction(null)이 함께 지운다
     history.replaceState(null, '', '#summary')
     route()
   } catch (e) {
