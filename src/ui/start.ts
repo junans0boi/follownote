@@ -1,4 +1,5 @@
 import { button, h, panel } from './components'
+import { previousPicker } from './views/compare'
 
 export interface StartScreen {
   /** 분석 중 표시(진행 막대)를 켜고 끈다. 켜져 있으면 파일 선택을 막는다. */
@@ -11,7 +12,7 @@ export interface StartScreen {
 
 /**
  * 시작 화면: 드롭존과 파일 선택 버튼, 프라이버시 문구, 내보내기 단계 안내.
- * previous는 "이전 ZIP으로 비교"(#19)를 위해 자리만 둔다.
+ * previous는 "이전 기록과 비교" 칸(#19)에서 고른 이전 ZIP·기록 파일이다.
  */
 export function mountStart(root: HTMLElement, onFiles: (current: File[], previous?: File[]) => void): StartScreen {
   const input = h('input', { class: 'sr-only', attrs: { type: 'file', accept: '.zip,.json,application/zip,application/json', multiple: '', tabindex: '-1', 'aria-hidden': 'true' } })
@@ -20,10 +21,11 @@ export function mountStart(root: HTMLElement, onFiles: (current: File[], previou
   const bar = h('progress', { class: 'dropzone__progress', attrs: { max: '1', value: '0', 'aria-label': '파일 읽기 진행률', hidden: '' } })
   const errorSlot = h('div', { class: 'start__error' })
   let busy = false
+  const previous = previousPicker()
 
   const take = (files: FileList | null | undefined) => {
     if (busy || !files || files.length === 0) return
-    onFiles([...files])
+    onFiles([...files], previous.files())
   }
   input.addEventListener('change', () => {
     take(input.files)
@@ -63,6 +65,7 @@ export function mountStart(root: HTMLElement, onFiles: (current: File[], previou
       h('p', { class: 'privacy' }, h('span', { class: 'privacy__dot', attrs: { 'aria-hidden': 'true' } }), '데이터는 이 기기 밖으로 나가지 않습니다'),
       drop,
       errorSlot,
+      previous.el,
       panel(
         h('h2', { class: 'panel__title', text: '내보내기 파일 받는 법' }),
         h(

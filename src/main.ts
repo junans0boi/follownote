@@ -12,6 +12,7 @@ import { renderFollow } from './ui/views/follow'
 import { renderVanished } from './ui/views/vanished'
 import { renderSecurity } from './ui/views/security'
 import { renderDm } from './ui/views/dm'
+import { prepareCompare, renderCompare } from './ui/views/compare'
 
 // 탭별 화면. 여기에 든 탭만 내비게이션에 보인다. 이후 티켓은 줄을 더한다.
 const VIEWS: Partial<Record<Tab, (el: HTMLElement, d: ExportData) => void>> = {
@@ -20,6 +21,7 @@ const VIEWS: Partial<Record<Tab, (el: HTMLElement, d: ExportData) => void>> = {
   vanished: renderVanished,
   dm: renderDm,
   security: renderSecurity,
+  compare: renderCompare,
 }
 const TABS = Object.keys(VIEWS) as Tab[]
 
@@ -35,7 +37,7 @@ function showStart(): void {
   start = mountStart(shell.content, analyze)
 }
 
-async function analyze(files: File[]): Promise<void> {
+async function analyze(files: File[], previous: File[] = []): Promise<void> {
   start.setBusy(true)
   start.setError(null)
   let names: string[] = []
@@ -46,6 +48,7 @@ async function analyze(files: File[]): Promise<void> {
     if (kind !== 'instagram-json') return start.setError(inputErrorBox(kind, names))
     const d = parseExport(bundle.json)
     if (d.followers === null && d.following === null && !d.me.username) return start.setError(inputErrorBox('no-follow-data', names))
+    await prepareCompare(d, previous, (read, total) => start.setProgress(total ? read / total : 1))
     data = d
     shell.setAction(button('다른 파일 열기', showStart, 'quiet'))
     history.replaceState(null, '', '#summary')
