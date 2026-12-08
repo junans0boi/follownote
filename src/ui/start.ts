@@ -1,0 +1,87 @@
+import { button, h, panel } from './components'
+
+export interface StartScreen {
+  /** 분석 중 표시를 켜고 끈다. 켜져 있으면 파일 선택을 막는다. (진행 막대는 #14) */
+  setBusy(busy: boolean): void
+  /** 드롭존 아래 오류 안내 자리. errorBox(...)를 넣고, null이면 비운다. */
+  setError(el: HTMLElement | null): void
+}
+
+/**
+ * 시작 화면: 드롭존과 파일 선택 버튼, 프라이버시 문구, 내보내기 단계 안내.
+ * previous는 "이전 ZIP으로 비교"(#19)를 위해 자리만 둔다.
+ */
+export function mountStart(root: HTMLElement, onFiles: (current: File[], previous?: File[]) => void): StartScreen {
+  const input = h('input', { class: 'sr-only', attrs: { type: 'file', accept: '.zip,application/zip', multiple: '', tabindex: '-1', 'aria-hidden': 'true' } })
+  const pick = button('ZIP 파일 선택', () => input.click(), 'primary')
+  const status = h('p', { class: 'dropzone__status', attrs: { role: 'status' } })
+  const errorSlot = h('div', { class: 'start__error' })
+  let busy = false
+
+  const take = (files: FileList | null | undefined) => {
+    if (busy || !files || files.length === 0) return
+    onFiles([...files])
+  }
+  input.addEventListener('change', () => {
+    take(input.files)
+    input.value = '' // 같은 파일을 다시 골라도 change가 나도록
+  })
+
+  const drop = h(
+    'div',
+    {
+      class: 'dropzone',
+      on: {
+        dragover: (e) => {
+          e.preventDefault()
+          drop.classList.add('dropzone--over')
+        },
+        dragleave: () => drop.classList.remove('dropzone--over'),
+        drop: (e) => {
+          e.preventDefault()
+          drop.classList.remove('dropzone--over')
+          take(e.dataTransfer?.files)
+        },
+      },
+    },
+    h('p', { class: 'dropzone__title', text: '내보내기 ZIP을 여기에 끌어다 놓으세요' }),
+    h('p', { class: 'dropzone__hint', text: '또는' }),
+    pick,
+    input,
+    status,
+  )
+
+  root.replaceChildren(
+    h(
+      'div',
+      { class: 'start' },
+      h('h1', { class: 'start__title', text: '내 팔로워와 팔로잉을 이 기기에서 확인하세요' }),
+      h('p', { class: 'privacy' }, h('span', { class: 'privacy__dot', attrs: { 'aria-hidden': 'true' } }), '데이터는 이 기기 밖으로 나가지 않습니다'),
+      drop,
+      errorSlot,
+      panel(
+        h('h2', { class: 'panel__title', text: '내보내기 파일 받는 법' }),
+        h(
+          'ol',
+          { class: 'steps' },
+          h('li', { text: 'Instagram 앱의 계정 센터에서 "내 정보 다운로드"를 엽니다.' }),
+          h('li', {}, '형식은 ', h('strong', { text: 'JSON' }), ', 기간은 ', h('strong', { text: '"전체"' }), '를 고릅니다.'),
+          h('li', {}, '"팔로워 및 팔로잉"을 고릅니다. DM 분석까지 원하면 ', h('strong', { text: '"메시지"' }), '도 함께 고릅니다.'),
+          h('li', {}, '준비되면 알림이 옵니다. 다운로드 링크는 ', h('strong', { text: '4일 뒤 만료' }), '되니 그 안에 받아 두세요.'),
+        ),
+      ),
+    ),
+  )
+
+  return {
+    setBusy(on) {
+      busy = on
+      pick.disabled = on
+      drop.classList.toggle('dropzone--busy', on)
+      status.textContent = on ? '분석하는 중이에요…' : ''
+    },
+    setError(el) {
+      errorSlot.replaceChildren(...(el ? [el] : []))
+    },
+  }
+}

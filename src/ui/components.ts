@@ -1,0 +1,101 @@
+// 공용 UI 부품. 모든 화면은 이것으로 DOM을 만든다. 데이터는 textContent로만 넣는다 (HTML 문자열 금지).
+
+type Child = Node | string | number | null | undefined | false
+interface Props {
+  class?: string
+  text?: string
+  attrs?: Record<string, string>
+  on?: { [K in keyof HTMLElementEventMap]?: (e: HTMLElementEventMap[K]) => void }
+}
+
+/** 요소를 만든다. 문자열 자식은 텍스트 노드가 된다. h('p', { class: 'muted' }, '안내', strong) */
+export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
+  const el = document.createElement(tag)
+  if (props.class) el.className = props.class
+  if (props.text !== undefined) el.textContent = props.text
+  for (const [k, v] of Object.entries(props.attrs ?? {})) el.setAttribute(k, v)
+  for (const [type, fn] of Object.entries(props.on ?? {})) el.addEventListener(type, fn as EventListener)
+  for (const c of children) if (c !== null && c !== undefined && c !== false) el.append(typeof c === 'number' ? String(c) : c)
+  return el
+}
+
+/** 숫자를 한국어 자리 구분으로. 1234 → "1,234" */
+export const fmt = (n: number): string => n.toLocaleString('ko-KR')
+
+export type BadgeTone = 'neutral' | 'estimate' | 'unavailable'
+
+/** 작은 표시. 확정할 수 없는 결과에는 estimateBadge, 데이터에 없는 기능에는 unavailableBadge를 쓴다. */
+export function badge(text: string, tone: BadgeTone = 'neutral'): HTMLElement {
+  return h('span', { class: `badge badge--${tone}`, text })
+}
+
+/**
+ * "추정" 배지. 차단·탈퇴, 사라진 사람, 언팔 목록 등 데이터로 확정할 수 없는 결과에 반드시 붙인다.
+ * reason은 화면 읽기 프로그램과 툴팁에 쓰인다. 근거는 화면에도 글로 함께 보여준다.
+ */
+export function estimateBadge(reason?: string): HTMLElement {
+  const el = badge('추정', 'estimate')
+  if (reason) {
+    el.title = reason
+    el.append(h('span', { class: 'sr-only', text: ` (${reason})` }))
+  }
+  return el
+}
+
+/** "제공 불가" 배지. 내보내기에 데이터가 없어 어떤 방법으로도 보여줄 수 없는 기능에 붙인다. */
+export const unavailableBadge = (): HTMLElement => badge('제공 불가', 'unavailable')
+
+export type ButtonVariant = 'primary' | 'secondary' | 'quiet'
+
+export function button(label: string, onClick: () => void, variant: ButtonVariant = 'secondary'): HTMLButtonElement {
+  return h('button', { class: `btn btn--${variant}`, text: label, attrs: { type: 'button' }, on: { click: onClick } })
+}
+
+/** 큰 숫자 하나와 이름표. 요약 화면의 지표 칸. value가 null이면 "데이터 없음"을 보여준다. */
+export function stat(label: string, value: number | string | null, note?: string): HTMLElement {
+  const shown = value === null ? '데이터 없음' : typeof value === 'number' ? fmt(value) : value
+  return h(
+    'div',
+    { class: 'stat' },
+    h('dt', { class: 'stat__label', text: label }),
+    h('dd', { class: value === null ? 'stat__value stat__value--none' : 'stat__value', text: shown }),
+    note ? h('dd', { class: 'stat__note', text: note }) : null,
+  )
+}
+
+/** stat 여러 개를 감싸는 묶음 (dl). */
+export const statGrid = (...stats: HTMLElement[]): HTMLElement => h('dl', { class: 'stat-grid' }, ...stats)
+
+/**
+ * 목록 패널. 항목이 없으면 empty를 대신 돌려준다.
+ * row는 한 항목의 내용(문자열 또는 노드)을 만든다. 긴 목록의 검색·정렬은 호출하는 쪽에서 items를 걸러 넘긴다.
+ */
+export function list<T>(items: T[], row: (item: T) => Child, opts: { label: string; empty?: HTMLElement }): HTMLElement {
+  if (items.length === 0) return opts.empty ?? emptyState('항목이 없어요')
+  return h('ul', { class: 'list', attrs: { 'aria-label': opts.label } }, ...items.map((it) => h('li', { class: 'list__row' }, row(it))))
+}
+
+/** 빈 상태. 무엇이 없는지(title), 왜인지와 어떻게 하면 되는지(body), 다음 행동(action). */
+export function emptyState(title: string, body?: string, action?: HTMLElement): HTMLElement {
+  return h('div', { class: 'empty' }, h('p', { class: 'empty__title', text: title }), body ? h('p', { class: 'empty__body', text: body }) : null, action)
+}
+
+/**
+ * 오류 안내 상자. 사용자를 탓하지 않고, 무슨 일인지(title)와 다시 하는 법(body)을 말한다.
+ * actions에는 "다시 고르기", "오류 정보 복사"(#14) 같은 버튼을 넣는다. role=alert라 나타날 때 읽힌다.
+ */
+export function errorBox(title: string, body: string, ...actions: HTMLElement[]): HTMLElement {
+  return h(
+    'div',
+    { class: 'error', attrs: { role: 'alert' } },
+    h('p', { class: 'error__title', text: title }),
+    h('p', { class: 'error__body', text: body }),
+    actions.length ? h('div', { class: 'error__actions' }, ...actions) : null,
+  )
+}
+
+/** 화면 제목. 탭을 바꾸면 이 제목으로 초점을 옮긴다(tabindex=-1). */
+export const viewTitle = (text: string): HTMLHeadingElement => h('h2', { class: 'view-title', text, attrs: { tabindex: '-1' } })
+
+/** 테두리가 있는 면. 목록·안내 묶음을 담는다. */
+export const panel = (...children: Child[]): HTMLElement => h('section', { class: 'panel' }, ...children)
