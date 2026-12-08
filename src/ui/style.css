@@ -516,24 +516,6 @@ a {
   min-width: 0;
   min-height: var(--tap);
   padding: 0 var(--space-3);
-/* ---------- 입력 진행·오류 (#14) ---------- */
-
-.dropzone__progress {
-  width: 100%;
-  max-width: 20rem;
-  accent-color: var(--color-accent);
-}
-.error__note:empty {
-  display: none;
-}
-.error__note {
-  font-size: var(--text-secondary);
-}
-.error__details {
-  width: 100%;
-  padding: var(--space-2);
-  font: inherit;
-  font-size: var(--text-secondary);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
   background: var(--color-raised);
@@ -547,12 +529,6 @@ a {
   gap: var(--space-3);
 }
 .follow-head {
-/* ---------- 사라진 사람 (#15) ---------- */
-.empty .steps {
-  text-align: left;
-}
-.vanished__lead {
-  font-weight: var(--weight-semibold);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -585,6 +561,44 @@ a {
 }
 .follow-more {
   justify-self: center;
+}
+
+/* ---------- 입력 진행·오류 (#14) ---------- */
+
+.dropzone__progress {
+  width: 100%;
+  max-width: 20rem;
+  accent-color: var(--color-accent);
+}
+.error__note:empty {
+  display: none;
+}
+.error__note {
+  font-size: var(--text-secondary);
+}
+.error__details {
+  width: 100%;
+  padding: var(--space-2);
+  font: inherit;
+  font-size: var(--text-secondary);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-raised);
+  color: var(--color-text);
+  resize: vertical;
+}
+
+/* ---------- 사라진 사람 (#15) ---------- */
+.empty .steps {
+  text-align: left;
+}
+.vanished__lead {
+  font-weight: var(--weight-semibold);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
 .vanished__head {
   display: flex;
   flex-wrap: wrap;
@@ -613,5 +627,4 @@ a {
   color: var(--color-muted);
   font-weight: var(--weight-medium);
   margin-right: var(--space-2);
-  resize: vertical;
 }
