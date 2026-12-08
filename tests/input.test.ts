@@ -1,18 +1,12 @@
 import { expect, test } from 'vitest'
 import { strToU8, zipSync } from 'fflate'
 import { readInputs, readJsonEntries } from '../src/input/readZip'
-import { mojibake } from './fixtures/build'
+import { asFile, mojibake } from './fixtures/build'
 
 const FOLLOWING = 'connections/followers_and_following/following.json'
 const MEDIA = 'media/posts/202401/clip.mp4'
 const json = (v: unknown) => strToU8(JSON.stringify(v))
-// 브라우저의 File.stream()처럼 64KB 조각으로 나오게 파트를 나눠 만든다.
-const asFile = (zip: Uint8Array, name = 'export.zip') => {
-  const parts: Uint8Array[] = []
-  for (let i = 0; i < zip.length; i += 65536) parts.push(zip.slice(i, i + 65536))
-  return new File(parts, name)
-}
-const noise =(n: number) => new Uint8Array(n).map((_, i) => (i * 2654435761) >>> 24)
+const noise = (n: number) => new Uint8Array(n).map((_, i) => (i * 2654435761) >>> 24)
 
 test('JSON 항목만 풀고 문자열을 복원한다', async () => {
   const zip = zipSync({
@@ -52,7 +46,7 @@ test('readInputs는 ZIP 여러 개를 하나의 묶음으로 합치고 진행률
   const a = zipSync({ [FOLLOWING]: json({ relationships_following: [] }) })
   const b = zipSync({ 'connections/followers_and_following/followers_1.json': json([]) })
   const calls: [number, number][] = []
-  const out = await readInputs([new File([a], 'a.zip'), new File([b], 'b.zip')], (r, t) => calls.push([r, t]))
+  const out = await readInputs([asFile(a, 'a.zip'), asFile(b, 'b.zip')], (r, t) => calls.push([r, t]))
   expect(out.json.size).toBe(2)
   expect(calls.at(-1)).toEqual([a.length + b.length, a.length + b.length])
 })

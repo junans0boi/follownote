@@ -1,0 +1,50 @@
+// 파서가 만드는 공용 데이터. 필드가 null이면 "그 파일이 내보내기에 없음"이다.
+// #12는 me·followers·following만 채운다. 나머지는 이후 티켓이 export.ts의 PARSERS에 파서를 더해 채운다.
+
+export interface FollowEntry {
+  username: string
+  since: number // unix 초
+}
+export interface Message {
+  sender: string
+  ts: number // ms, 오름차순
+  text?: string
+}
+export interface Thread {
+  id: string
+  folder: string
+  box: 'inbox' | 'message_requests'
+  title: string
+  participants: string[]
+  messages: Message[]
+}
+export interface Insights {
+  period?: string
+  profileVisits?: number
+  follows?: number
+  unfollows?: number
+}
+export interface LoginEvent {
+  kind: 'login' | 'logout'
+  ts: number // 초
+  ip: string
+  userAgent: string
+}
+export interface StatusEvent { ts: number; type: string }
+export interface PrivacyEvent { ts: number; title: string }
+export interface ProfileChange { ts: number; field: string; from: string; to: string }
+export interface ActivityRow { ts: number; fields: Record<string, string> }
+
+export interface ExportData {
+  me: { username: string; name: string } // 없으면 빈 문자열
+  followers: FollowEntry[] | null
+  following: FollowEntry[] | null
+  threads: Thread[] | null // #15
+  insights: Insights | null // #18
+  logins: LoginEvent[] | null // #17
+  status: StatusEvent[] | null // #17
+  privacy: PrivacyEvent[] | null // #17
+  profileChanges: ProfileChange[] | null // #17
+  activity: ActivityRow[] | null // #17
+  exportedAt: number // 파싱한 모든 타임스탬프 중 최댓값, ms. 없으면 0
+}
