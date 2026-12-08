@@ -34,16 +34,34 @@ export function classifyInput(names: string[]): InputKind {
   return 'unknown'
 }
 
+// 내보내기의 최상위 폴더 이름(실데이터 확인). 진단에는 이 이름과 Facebook 폴더만 그대로 싣는다.
+const KNOWN_TOP = new Set([
+  'ads_information',
+  'apps_and_websites_off_of_instagram',
+  'connections',
+  'logged_information',
+  'media',
+  'personal_information',
+  'preferences',
+  'security_and_login_information',
+  'your_instagram_activity',
+])
+
 /**
- * "오류 정보 복사"에 넣는 글. 오류 종류, 최상위 폴더 이름, JSON 개수, 브라우저 종류만 담는다.
- * 파일 이름·아이디·이름·본문은 넣지 않는다. 다시 압축한 폴더(instagram-아이디-날짜)는 아이디를 가린다.
+ * "오류 정보 복사"에 넣는 글. 오류 종류, 최상위 폴더 이름, JSON 개수, 읽지 못한 JSON 수, 브라우저 종류만 담는다.
+ * 파일 이름·아이디·이름·본문은 넣지 않는다. 다시 압축한 폴더(instagram-아이디-날짜)는 아이디를 가리고,
+ * 알려진 이름이 아닌 폴더(사용자가 지은 이름일 수 있다)는 "기타 N개"로 센다.
  */
-export function diagnostics(names: string[], error: string, userAgent: string): string {
-  const tops = [...new Set(names.filter((n) => n.includes('/')).map((n) => n.slice(0, n.indexOf('/')).replace(/^(instagram|facebook)-.*/i, '$1-…')))].sort()
+export function diagnostics(names: string[], error: string, userAgent: string, skipped = 0): string {
+  const all = [...new Set(names.filter((n) => n.includes('/')).map((n) => n.slice(0, n.indexOf('/')).replace(/^(instagram|facebook)-.*/i, '$1-…')))]
+  const known = all.filter((t) => KNOWN_TOP.has(t) || FACEBOOK_TOP.test(t) || /^(instagram|facebook)-…$/i.test(t)).sort()
+  const other = all.length - known.length
+  const tops = [...known, ...(other ? [`기타 ${other}개`] : [])]
   return [
     `오류 종류: ${error}`,
     `최상위 폴더: ${tops.join(', ') || '없음'}`,
     `JSON 개수: ${names.filter((n) => /\.json$/i.test(n)).length}`,
+    ...(skipped ? [`읽지 못한 JSON: ${skipped}`] : []),
     `브라우저: ${browserKind(userAgent)}`,
   ].join('\n')
 }

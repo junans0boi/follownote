@@ -20,12 +20,14 @@ export function fillMonths(monthly: Record<string, number>): [string, number][] 
   const out: [string, number][] = []
   let [y, m] = keys[0].split('-').map(Number)
   const end = keys.at(-1)!
-  for (;;) {
+  // 방어: 이상한 키나 범위 밖 날짜로 끝 달에 닿지 못해도 100년(1200달)에서 멈춘다.
+  while (out.length < 1200) {
     const k = `${y}-${String(m).padStart(2, '0')}`
     out.push([k, monthly[k] ?? 0])
-    if (k === end) return out
+    if (k === end) break
     if (++m > 12) [y, m] = [y + 1, 1]
   }
+  return out
 }
 
 /** 답장 시간(분)을 읽기 쉬운 말로. */
@@ -137,7 +139,7 @@ const partnerName = (p: PartnerStats): HTMLElement =>
  * 돌려주는 함수는 같은 탭 안에서 주소가 바뀔 때 main.ts가 부른다(검색어·정렬을 지킨 채 목록/상세를 바꾼다).
  */
 export function renderDm(el: HTMLElement, d: ExportData, sub: string | null = null): ((sub: string | null) => void) | void {
-  if (d.threads === null) return el.replaceChildren(viewTitle('DM 관계'), noDmData())
+  if (d.threads === null) return el.replaceChildren(viewTitle('DM 관계'), noDmData(d.dmSkippedLoose))
   const partners = dmStats(d.threads, d.me.name, d.exportedAt)
   const groups = groupStats(d.threads, d.me.name)
   const drifted = partners.filter((p) => p.drifted)

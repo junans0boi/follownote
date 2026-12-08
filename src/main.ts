@@ -1,10 +1,10 @@
 import './ui/style.css'
 import { classifyInput } from './input/classify'
-import { CorruptZipError, MixedAccountsError, readInputs } from './input/readZip'
+import { readInputs } from './input/readZip'
 import { parseExport } from './parse/export'
 import type { ExportData } from './parse/types'
 import { button } from './ui/components'
-import { inputErrorBox } from './ui/inputError'
+import { inputErrorBox, inputErrorKind } from './ui/inputError'
 import { mountShell, parseHash, type Tab } from './ui/shell'
 import { mountStart, type StartScreen } from './ui/start'
 import { renderSummary } from './ui/views'
@@ -48,13 +48,15 @@ async function analyze(files: File[], previous: File[] = []): Promise<void> {
   start.setBusy(true)
   start.setError(null)
   let names: string[] = []
+  let skipped = 0
   try {
     const bundle = await readInputs(files, (read, total) => start.setProgress(total ? read / total : 1))
     names = bundle.names
+    skipped = bundle.skipped
     const kind = classifyInput(names)
-    if (kind !== 'instagram-json') return start.setError(inputErrorBox(kind, names))
-    const d = parseExport(bundle.json)
-    if (d.followers === null && d.following === null && !d.me.username) return start.setError(inputErrorBox('no-follow-data', names))
+    if (kind !== 'instagram-json') return start.setError(inputErrorBox(kind, names, skipped))
+    const d = parseExport(bundle.json, bundle)
+    if (d.followers === null && d.following === null && !d.me.username) return start.setError(inputErrorBox('no-follow-data', names, skipped))
     await prepareCompare(d, previous, (read, total) => start.setProgress(total ? read / total : 1))
     data = d
     shell.setAction(button('다른 파일 열기', () => showStart(true), 'quiet'))
@@ -62,8 +64,7 @@ async function analyze(files: File[], previous: File[] = []): Promise<void> {
     history.pushState(null, '', '#summary') // 첫 탭에서 뒤로 가면 시작 화면으로 돌아온다(route)
     route()
   } catch (e) {
-    const kind = e instanceof MixedAccountsError ? 'mixed-accounts' : e instanceof CorruptZipError ? 'corrupt-zip' : 'read-failed'
-    start.setError(inputErrorBox(kind, names))
+    start.setError(inputErrorBox(inputErrorKind(e), names, skipped))
   } finally {
     start.setBusy(false)
   }

@@ -22,8 +22,6 @@ export function mountStart(root: HTMLElement, onFiles: (current: File[], previou
   const bar = h('progress', { class: 'dropzone__progress', attrs: { max: '1', value: '0', 'aria-label': '파일 읽기 진행률', hidden: '' } })
   const errorSlot = h('div', { class: 'start__error' })
   const previous = previousPicker()
-  // 비교 작업자가 더하는 setDisabled. 아직 없으면 건너뛴다
-  const previousControl = previous as { setDisabled?: (on: boolean) => void }
 
   const take = (files: FileList | null | undefined) => {
     if (busy || !files || files.length === 0) return
@@ -88,7 +86,7 @@ export function mountStart(root: HTMLElement, onFiles: (current: File[], previou
     setBusy(on) {
       busy = on
       pick.setAttribute('aria-disabled', String(on))
-      previousControl.setDisabled?.(on)
+      previous.setDisabled(on)
       drop.classList.toggle('dropzone--busy', on)
       status.textContent = on ? '파일을 읽는 중이에요' : ''
       bar.hidden = !on

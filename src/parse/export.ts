@@ -18,12 +18,12 @@ export interface FileParser {
 export const PARSERS: FileParser[] = [
   {
     file: /^followers_\d+\.json$/,
-    apply: (d, v) => (d.followers ??= []).push(...followEntries(v, (_e, s) => s.value)),
+    apply: (d, v) => (d.followers = (d.followers ?? []).concat(followEntries(v, (_e, s) => s.value))),
   },
   {
     file: /^following\.json$/,
     key: 'relationships_following',
-    apply: (d, v) => (d.following ??= []).push(...followEntries(v, (e, s) => e.title || s.value)),
+    apply: (d, v) => (d.following = (d.following ?? []).concat(followEntries(v, (e, s) => e.title || s.value))),
   },
   {
     file: /^personal_information\.json$/,
@@ -37,45 +37,45 @@ export const PARSERS: FileParser[] = [
   {
     file: /^login_activity\.json$/,
     key: 'account_history_login_history',
-    apply: (d, v) => (d.logins ??= []).push(...loginEvents(v, 'login')),
+    apply: (d, v) => (d.logins = (d.logins ?? []).concat(loginEvents(v, 'login'))),
   },
   {
     file: /^logout_activity\.json$/,
     key: 'account_history_logout_history',
-    apply: (d, v) => (d.logins ??= []).push(...loginEvents(v, 'logout')),
+    apply: (d, v) => (d.logins = (d.logins ?? []).concat(loginEvents(v, 'logout'))),
   },
   {
     file: /^profile_status_changes\.json$/,
     key: 'account_history_account_active_status_changes',
     apply: (d, v) =>
-      (d.status ??= []).push(
-        ...arr(v).map((x) => {
+      (d.status = (d.status ?? []).concat(
+        arr(v).map((x) => {
           const m = obj(obj(x).string_map_data)
-          return { ts: num(pick(m, K.time).timestamp), type: str(pick(m, K.activation).value) } // inactivate | reactivate
+          return { ts: sec(pick(m, K.time).timestamp), type: str(pick(m, K.activation).value) } // inactivate | reactivate
         }),
-      ),
+      )),
   },
   {
     file: /^profile_privacy_changes\.json$/,
     key: 'account_history_account_privacy_history',
     apply: (d, v) =>
-      (d.privacy ??= []).push(...arr(v).map((x) => ({ ts: num(obj(arr(obj(x).string_list_data)[0]).timestamp), title: str(obj(x).title) }))),
+      (d.privacy = (d.privacy ?? []).concat(arr(v).map((x) => ({ ts: sec(obj(arr(obj(x).string_list_data)[0]).timestamp), title: str(obj(x).title) })))),
   },
   {
     file: /^profile_changes\.json$/,
     key: 'profile_profile_change',
     apply: (d, v) =>
-      (d.profileChanges ??= []).push(
-        ...arr(v).map((x) => {
+      (d.profileChanges = (d.profileChanges ?? []).concat(
+        arr(v).map((x) => {
           const m = obj(obj(x).string_map_data)
           const val = (keys: string[]) => str(pick(m, keys).value)
-          return { ts: num(pick(m, K.changeDate).timestamp), field: val(K.changed), from: val(K.previous), to: val(K.next) }
+          return { ts: sec(pick(m, K.changeDate).timestamp), field: val(K.changed), from: val(K.previous), to: val(K.next) }
         }),
-      ),
+      )),
   },
   {
     file: /^profile_activity\.json$/,
-    apply: (d, v) => (d.activity ??= []).push(...arr(v).map(activityRow)),
+    apply: (d, v) => (d.activity = (d.activity ?? []).concat(arr(v).map(activityRow))),
   },
   // 공식 인사이트 (#18). 한국어 키는 실데이터 확인, 영어 키는 가정.
   {
@@ -90,8 +90,23 @@ export const PARSERS: FileParser[] = [
   },
 ]
 
-/** readJsonEntries가 꺼낸 JSON 묶음(경로 → 값)을 ExportData 하나로 정규화한다. */
-export function parseExport(json: Map<string, unknown>): ExportData {
+const baseName = (path: string) => path.slice(path.lastIndexOf('/') + 1)
+// 이름(collectNames)을 모으는 파일. 실데이터에서 이름이 든 곳.
+const NAME_FILES = /(^|\/)followers_and_following\/|(^|\/)(suggested_profiles_viewed|profiles_you're_not_interested_in)\.json$/
+const COMPARE_FILES = /^(followers_\d+|following|personal_information)\.json$/
+
+/** 분석에 쓰는 JSON 경로인지. 나머지(좋아요·스토리 조회 같은 큰 파일)는 ZIP에서 풀지 않는다. */
+export const wanted = (path: string): boolean =>
+  PARSERS.some((p) => p.file.test(baseName(path))) || DM_PATH.test(path) || NAME_FILES.test(path)
+
+/** 이전 ZIP 비교(스냅샷)에 쓰는 JSON 경로: 팔로우, 내 정보, DM. */
+export const wantedForCompare = (path: string): boolean => COMPARE_FILES.test(baseName(path)) || DM_PATH.test(path)
+
+/**
+ * readJsonEntries가 꺼낸 JSON 묶음(경로 → 값)을 ExportData 하나로 정규화한다.
+ * meta는 readInputs가 돌려준 묶음(JsonBundle)을 그대로 넘기면 된다: 내보낸 시각과 낱개 대화 파일 여부.
+ */
+export function parseExport(json: Map<string, unknown>, meta: { fileAt?: number; looseMessages?: boolean } = {}): ExportData {
   const d: ExportData = {
     me: { username: '', name: '' },
     followers: null,
@@ -105,6 +120,8 @@ export function parseExport(json: Map<string, unknown>): ExportData {
     activity: null,
     names: null,
     exportedAt: 0,
+    exportedFileAt: meta.fileAt && meta.fileAt > 0 && meta.fileAt < MAX_MS ? meta.fileAt : 0,
+    dmSkippedLoose: !!meta.looseMessages,
   }
   const paths = [...json.keys()].sort(new Intl.Collator('en', { numeric: true }).compare)
   for (const path of paths) {
@@ -123,7 +140,7 @@ export function parseExport(json: Map<string, unknown>): ExportData {
   if (d.threads) d.me.name = dmSelf(d.threads, d.me)
   const times = [...(d.followers ?? []), ...(d.following ?? [])].map((f) => f.since * 1000)
   for (const t of d.threads ?? []) for (const m of t.messages) times.push(m.ts)
-  times.push(...[...(d.logins ?? []), ...(d.status ?? []), ...(d.privacy ?? []), ...(d.profileChanges ?? []), ...(d.activity ?? [])].map((e) => e.ts * 1000))
+  for (const e of [...(d.logins ?? []), ...(d.status ?? []), ...(d.privacy ?? []), ...(d.profileChanges ?? []), ...(d.activity ?? [])]) times.push(e.ts * 1000)
   d.exportedAt = times.reduce((a, b) => Math.max(a, b), 0)
   return d
 }
@@ -140,7 +157,7 @@ function followEntries(list: unknown, pick: (entry: Obj, data: Obj) => unknown):
     const e = obj(x)
     const s = obj(arr(e.string_list_data)[0])
     const username = str(pick(e, s))
-    return username ? [{ username, since: Number(s.timestamp) || 0 }] : []
+    return username ? [{ username, since: sec(Number(s.timestamp)) }] : []
   })
 }
 
@@ -173,7 +190,7 @@ function parseThreads(json: Map<string, unknown>): Thread[] | null {
     for (const x of v.messages) {
       const e = obj(x)
       const ts = Number(e.timestamp_ms)
-      if (!Number.isFinite(ts)) continue
+      if (!(ts > 0 && ts < MAX_MS)) continue // 범위 밖 값은 날짜 계산(월 채우기, toISOString)을 망가뜨린다
       const m: Message = { sender: str(e.sender_name), ts }
       if (typeof e.content === 'string') m.text = e.content
       t.messages.push(m)
@@ -203,6 +220,13 @@ function dmSelf(threads: Thread[], me: ExportData['me']): string {
 // ---------- 보안 (#17) ----------
 
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
+/** Date가 다룰 수 있는 가장 큰 ms(±8.64e15). 이 밖의 값은 toISOString이 던지고 월 채우기가 끝나지 않는다. */
+const MAX_MS = 8.64e15
+/** 초 단위 시각. 0 < 값(ms 환산) < MAX_MS가 아니면 0(날짜 없음)으로 버린다. */
+const sec = (v: unknown): number => {
+  const n = num(v)
+  return n > 0 && n * 1000 < MAX_MS ? n : 0
+}
 
 // string_map_data 키 후보: [영어(실데이터 확인), 한국어(가정)]
 const K = {
@@ -221,7 +245,7 @@ const pick = (m: Obj, keys: string[]): Obj => obj(m[keys.find((k) => k in m) ?? 
 function loginEvents(list: unknown, kind: LoginEvent['kind']): LoginEvent[] {
   return arr(list).map((x) => {
     const m = obj(obj(x).string_map_data)
-    return { kind, ts: num(pick(m, K.time).timestamp), ip: str(pick(m, K.ip).value), userAgent: str(pick(m, K.ua).value) }
+    return { kind, ts: sec(pick(m, K.time).timestamp), ip: str(pick(m, K.ip).value), userAgent: str(pick(m, K.ua).value) }
   })
 }
 
@@ -235,9 +259,9 @@ function activityRow(x: unknown): ActivityRow {
   for (const lv of arr(e.label_values).map(obj)) {
     const label = str(lv.label)
     if (Array.isArray(lv.dict)) for (const sub of lv.dict.map(obj)) fields[`${label} · ${str(sub.label)}`] = str(sub.value)
-    else fields[label] = 'value' in lv ? str(lv.value) : lv.timestamp_value ? new Date(num(lv.timestamp_value) * 1000).toISOString() : ''
+    else fields[label] = 'value' in lv ? str(lv.value) : sec(lv.timestamp_value) ? new Date(sec(lv.timestamp_value) * 1000).toISOString() : ''
   }
-  return { ts: num(e.timestamp), fields }
+  return { ts: sec(e.timestamp), fields }
 }
 
 // ---------- 아이디 → 표시 이름 ----------

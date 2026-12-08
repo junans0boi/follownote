@@ -25,6 +25,8 @@ const data = (p: Partial<ExportData>): ExportData => ({
   activity: null,
   names: null,
   exportedAt: 0,
+  exportedFileAt: 0,
+  dmSkippedLoose: false,
   ...p,
 })
 

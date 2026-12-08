@@ -42,5 +42,5 @@ const view = import.meta.glob<string>('../src/ui/views/vanished.ts', { query: '?
 test('사라진 사람 화면: SPEC 문구, 추정 배지, DM 없음 안내를 쓴다', () => {
   expect(view).toContain("'차단했거나 계정을 삭제·비활성화한 사람 (구분 불가)'")
   expect(view).toContain('estimateBadge(')
-  expect(view).toContain('if (d.threads === null) return el.replaceChildren(title, noDmData())')
+  expect(view).toContain('if (d.threads === null) return el.replaceChildren(title, noDmData(d.dmSkippedLoose))')
 })

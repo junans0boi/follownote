@@ -1,5 +1,5 @@
 import { classifyInput } from '../../input/classify'
-import { CorruptZipError, MixedAccountsError, readInputs, type Progress } from '../../input/readZip'
+import { readInputs, type Progress } from '../../input/readZip'
 import {
   compareWith,
   InvalidSnapshotError,
@@ -11,14 +11,14 @@ import {
   type InvalidSnapshotReason,
   type Snapshot,
 } from '../../metrics/compare'
-import { parseExport } from '../../parse/export'
+import { parseExport, wantedForCompare } from '../../parse/export'
 import type { ExportData, FollowEntry } from '../../parse/types'
 import { clearSnapshots, loadLatestSnapshot, saveSnapshot, savingEnabled, setSavingEnabled } from '../../store/snapshots'
 import { button, emptyState, errorBox, estimateBadge, fmt, h, list, panel, stat, statGrid, viewTitle } from '../components'
-import { inputErrorBox } from '../inputError'
+import { inputErrorBox, inputErrorKind } from '../inputError'
 import { profileUrl } from './follow'
 
-type SaveStatus = 'saved' | 'off' | 'failed' | 'cleared'
+type SaveStatus = 'saved' | 'off' | 'failed' | 'cleared' | 'no-id'
 interface CompareState {
   cur: Snapshot
   zip: Baseline | null
@@ -45,21 +45,32 @@ const ymd = (ms: number): string => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-/** 이전 ZIP을 현재 ZIP과 같은 스트림 방식으로 읽어 스냅샷으로 만든다. 못 쓰면 원인 안내를 돌려준다. */
+/** 이번 분석의 저장 상태 첫값. 아이디가 없으면(내 정보 파일 없음) 계정을 가릴 수 없어 저장하지 않는다. */
+export const initialSave = (enabled: boolean, username: string): SaveStatus => (!enabled ? 'off' : username ? 'saved' : 'no-id')
+
+/** "저장된 기록 모두 삭제" 뒤 메모리 상태도 맞춘다. 그대로 두면 지운 기록과 계속 비교한다. */
+export function afterClear(s: Pick<CompareState, 'saved' | 'save'>): void {
+  s.saved = null
+  s.save = 'cleared'
+}
+
+/** 이전 ZIP을 현재 ZIP과 같은 스트림 방식으로 읽어 스냅샷으로 만든다(팔로우·내 정보·DM만 푼다). 못 쓰면 원인 안내를 돌려준다. */
 async function readPreviousZip(files: File[], onProgress?: Progress): Promise<Baseline | HTMLElement> {
   let names: string[] = []
+  let skipped = 0
   let box: HTMLElement
   try {
-    const bundle = await readInputs(files, onProgress)
+    const bundle = await readInputs(files, onProgress, wantedForCompare)
     names = bundle.names
+    skipped = bundle.skipped
     const kind = classifyInput(names)
-    const p = kind === 'instagram-json' ? parseExport(bundle.json) : null
+    const p = kind === 'instagram-json' ? parseExport(bundle.json, bundle) : null
     if (p && (p.followers || p.following || p.me.username)) return { snapshot: toSnapshot(p), source: 'zip' }
-    box = inputErrorBox(kind === 'instagram-json' ? 'no-follow-data' : kind, names)
+    box = inputErrorBox(kind === 'instagram-json' ? 'no-follow-data' : kind, names, skipped)
   } catch (e) {
-    box = inputErrorBox(e instanceof MixedAccountsError ? 'mixed-accounts' : e instanceof CorruptZipError ? 'corrupt-zip' : 'read-failed', names)
+    box = inputErrorBox(inputErrorKind(e), names, skipped)
   }
-  return h('div', {}, h('h3', { class: 'panel__title', text: '이전 ZIP을 비교에 쓰지 못했어요' }), box)
+  return h('div', {}, h('h2', { class: 'panel__title', text: '이전 ZIP을 비교에 쓰지 못했어요' }), box)
 }
 
 async function readRecordFile(f: File): Promise<Baseline | HTMLElement> {
@@ -84,7 +95,7 @@ export async function prepareCompare(d: ExportData, previous: File[], onProgress
   const file = record ? await readRecordFile(record) : null
 
   let saved: Snapshot | null = null
-  let save: SaveStatus = savingEnabled() ? 'saved' : 'off'
+  let save = initialSave(savingEnabled(), cur.username)
   try {
     saved = await loadLatestSnapshot(cur.username, cur.takenAt)
     if (save === 'saved') await saveSnapshot(cur)
@@ -123,8 +134,11 @@ export function saveToggle(): HTMLElement {
   return h('label', { class: 'check' }, box, '분석할 때마다 이 브라우저에 기록 저장')
 }
 
-/** 시작 화면의 "이전 기록과 비교" 칸. files()는 고른 이전 ZIP들과 기록 파일을 돌려준다. */
-export function previousPicker(): { el: HTMLElement; files: () => File[] } {
+/**
+ * 시작 화면의 "이전 기록과 비교" 칸. files()는 고른 이전 ZIP들과 기록 파일을 돌려준다.
+ * setDisabled(true)는 분석하는 동안 이 칸의 버튼과 저장 체크박스를 막는다(끝나면 false).
+ */
+export function previousPicker(): { el: HTMLElement; files: () => File[]; setDisabled: (on: boolean) => void } {
   let zips: File[] = []
   let record: File | null = null
   const zipInput = h('input', { class: 'sr-only', attrs: { type: 'file', accept: '.zip,application/zip', multiple: '', tabindex: '-1', 'aria-hidden': 'true' } })
@@ -134,39 +148,50 @@ export function previousPicker(): { el: HTMLElement; files: () => File[] } {
   function show(): void {
     const parts = [zips.length ? `이전 ZIP: ${zips.map((f) => f.name).join(', ')}` : '', record ? `기록 파일: ${record.name}` : ''].filter(Boolean)
     chosen.textContent = parts.join(' · ')
-    clear.style.display = parts.length ? '' : 'none' // .btn의 display가 hidden 속성을 덮는다
+    clear.hidden = !parts.length
   }
   zipInput.addEventListener('change', () => { zips = [...(zipInput.files ?? [])]; zipInput.value = ''; show() })
   recInput.addEventListener('change', () => { record = recInput.files?.[0] ?? record; recInput.value = ''; show() })
   show()
+  const pickZip = button('이전 ZIP 선택', () => zipInput.click())
+  const pickRecord = button('기록 파일 불러오기', () => recInput.click())
+  const toggle = saveToggle()
   const el = panel(
     h('h2', { class: 'panel__title', text: '이전 기록과 비교 (선택)' }),
     h('p', { class: 'muted', text: '예전에 받은 내보내기 ZIP이나 저장해 둔 기록 파일을 고른 뒤 이번 ZIP을 올리면, 그동안 바뀐 팔로워와 새로 사라진 대화를 보여줘요. 이 브라우저에 저장된 기록이 있으면 고르지 않아도 돼요.' }),
-    h('div', { class: 'compare-actions' }, button('이전 ZIP 선택', () => zipInput.click()), button('기록 파일 불러오기', () => recInput.click()), clear),
+    h('div', { class: 'compare-actions' }, pickZip, pickRecord, clear),
     zipInput,
     recInput,
     chosen,
-    saveToggle(),
+    toggle,
   )
-  return { el, files: () => [...zips, ...(record ? [record] : [])] }
+  const setDisabled = (on: boolean) => {
+    for (const c of [pickZip, pickRecord, clear, toggle.querySelector('input')]) if (c) c.disabled = on
+  }
+  return { el, files: () => [...zips, ...(record ? [record] : [])], setDisabled }
 }
 
-function followRow(e: FollowEntry, dateLabel: string): HTMLElement {
+// 맞팔 탭과 같은 행 구조(li.list__row.follow-row)라 같은 스타일을 받는다.
+function followRow(e: FollowEntry, dateLabel: string): HTMLLIElement {
   return h(
-    'div',
-    { class: 'follow-row' },
+    'li',
+    { class: 'list__row follow-row' },
     h(
       'a',
       { class: 'follow-row__link', attrs: { href: profileUrl(e.username), target: '_blank', rel: 'noopener noreferrer' } },
-      `@${e.username}`,
+      h('span', { class: 'follow-row__id', text: `@${e.username}` }),
       h('span', { class: 'sr-only', text: ' (새 탭에서 Instagram 프로필 열기)' }),
     ),
     h('span', { class: 'follow-row__date', text: `${dateLabel} ${day(e.since * 1000)}` }),
   )
 }
 
+/** 아이디 목록. 비어 있으면 empty를 보여준다. */
+const followList = (items: FollowEntry[], dateLabel: string, label: string, empty: HTMLElement): HTMLElement =>
+  items.length ? h('ul', { class: 'list', attrs: { 'aria-label': label } }, ...items.map((e) => followRow(e, dateLabel))) : empty
+
 const head = (title: string, count: number | null, badge?: HTMLElement): HTMLElement =>
-  h('div', { class: 'follow-head' }, h('h3', { class: 'panel__title', text: count === null ? title : `${title} ${fmt(count)}명` }), badge ?? null)
+  h('div', { class: 'follow-head' }, h('h2', { class: 'panel__title', text: count === null ? title : `${title} ${fmt(count)}명` }), badge ?? null)
 const noFollowData = () => emptyState('비교하지 않았어요', '이전 기록이나 이번 내보내기에 팔로워·팔로잉 파일이 없어요. "팔로워 및 팔로잉"을 포함해 받으면 비교할 수 있어요.')
 
 // shortcut: 목록을 한 번에 다 그린다. 2~4주 간격 비교에서는 짧다. 수천 명이 나오는 경우가 보이면 follow.ts처럼 나눠 그린다.
@@ -182,7 +207,7 @@ function diffSections(r: Extract<ReturnType<typeof compareWith>, { kind: 'diff' 
     panel(
       head('새 팔로워', newFollowers?.length ?? null),
       newFollowers
-        ? list(newFollowers, (e) => followRow(e, '팔로우한 날'), { label: '새 팔로워', empty: emptyState('새 팔로워가 없어요', '지난 기록 이후 나를 새로 팔로우한 계정이 없어요.') })
+        ? followList(newFollowers, '팔로우한 날', '새 팔로워', emptyState('새 팔로워가 없어요', '지난 기록 이후 나를 새로 팔로우한 계정이 없어요.'))
         : noFollowData(),
     ),
     panel(
@@ -190,14 +215,14 @@ function diffSections(r: Extract<ReturnType<typeof compareWith>, { kind: 'diff' 
       h('p', { class: 'muted', text: `${DEACTIVATED}. 지난 기록에서는 나를 팔로우했는데 이번에는 팔로워에 없는 계정이에요. 계정을 비활성화하면 목록에서 빠져 언팔과 구분할 수 없어요.` }),
       h('p', { class: 'muted', text: '아이디를 바꾼 계정은 언팔과 새 팔로워에 동시에 보일 수 있어요. 둘을 짝지어 주지는 않아요.' }),
       unfollowed
-        ? list(unfollowed, (e) => followRow(e, '팔로우했던 날'), { label: '언팔', empty: emptyState('언팔한 계정이 없어요', '지난 기록의 팔로워가 이번에도 모두 팔로워에 있어요.') })
+        ? followList(unfollowed, '팔로우했던 날', '언팔', emptyState('언팔한 계정이 없어요', '지난 기록의 팔로워가 이번에도 모두 팔로워에 있어요.'))
         : noFollowData(),
     ),
     panel(
       head('양쪽에서 함께 사라진 사람', goneBoth?.length ?? null, estimateBadge('차단 또는 계정 삭제 추정')),
       h('p', { class: 'muted', text: '지난 기록에서 팔로워와 팔로잉에 모두 있었는데 이번에는 둘 다에서 빠진 계정이에요. 차단 또는 계정 삭제로 추정해요. 비활성화한 경우와는 구분할 수 없어요.' }),
       goneBoth
-        ? list(goneBoth, (e) => followRow(e, '팔로우했던 날'), { label: '양쪽에서 함께 사라진 사람', empty: emptyState('양쪽에서 함께 사라진 사람이 없어요') })
+        ? followList(goneBoth, '팔로우했던 날', '양쪽에서 함께 사라진 사람', emptyState('양쪽에서 함께 사라진 사람이 없어요'))
         : noFollowData(),
     ),
     panel(
@@ -231,6 +256,13 @@ export function renderCompare(el: HTMLElement, d: ExportData): void {
         ),
       ),
     ]
+  else if (r.kind === 'newer-base')
+    body = [
+      emptyState(
+        '비교하지 않았어요',
+        `이전 기록이 이번 것보다 최근이에요. 파일을 바꿔 골랐는지 확인해 주세요. ${SOURCE[r.base.source]}은 ${day(r.base.snapshot.takenAt)}, 이번 내보내기는 ${day(s.cur.takenAt)}에 내보낸 것이에요. 예전 것을 "이전 ZIP 선택"이나 "기록 파일 불러오기"로 골라 주세요.`,
+      ),
+    ]
   else if (r.kind === 'other-account')
     body = [
       emptyState(
@@ -244,7 +276,11 @@ export function renderCompare(el: HTMLElement, d: ExportData): void {
       ...diffSections(r),
     ]
 
-  el.replaceChildren(title, ...[s.zipProblem, s.fileProblem].filter((x) => x !== null), ...body, recordPanel(el, d, s))
+  const problems = [s.zipProblem, s.fileProblem].filter((x) => x !== null)
+  // 처음 보일 때만 alert로 읽힌다. 탭을 다시 열어 다시 그릴 때는 role을 떼어 같은 안내를 거듭 읽지 않게 한다.
+  for (const p of problems) if (p.dataset.shown) for (const a of [p, ...p.querySelectorAll('[role="alert"]')]) a.removeAttribute('role')
+  el.replaceChildren(title, ...problems, ...body, recordPanel(el, d, s))
+  for (const p of problems) p.dataset.shown = '1'
 }
 
 function recordPanel(el: HTMLElement, d: ExportData, s: CompareState): HTMLElement {
@@ -253,6 +289,7 @@ function recordPanel(el: HTMLElement, d: ExportData, s: CompareState): HTMLEleme
     off: '기록 저장이 꺼져 있어 이번 분석은 저장하지 않았어요.',
     failed: '이 브라우저에 기록을 저장하지 못했어요. "기록 파일 저장"으로 파일을 받아 두세요.',
     cleared: '저장된 기록을 모두 삭제했어요.',
+    'no-id': '내 정보 파일이 없어 어느 계정인지 알 수 없어서 이번 분석은 저장하지 않았어요.',
   }
   const status = h('p', { class: 'muted', text: STATUS[s.save], attrs: { role: 'status' } })
 
@@ -282,8 +319,9 @@ function recordPanel(el: HTMLElement, d: ExportData, s: CompareState): HTMLEleme
     dialog.close()
     try {
       await clearSnapshots()
-      s.save = 'cleared'
-      status.textContent = STATUS.cleared
+      afterClear(s)
+      renderCompare(el, d)
+      el.querySelector<HTMLElement>('.view-title')?.focus()
     } catch {
       status.textContent = '기록을 삭제하지 못했어요. 브라우저 설정에서 이 사이트 데이터를 지울 수 있어요.'
     }
@@ -291,9 +329,9 @@ function recordPanel(el: HTMLElement, d: ExportData, s: CompareState): HTMLEleme
   confirm.classList.add('btn--danger')
   const dialog = h(
     'dialog',
-    { class: 'confirm', attrs: { 'aria-labelledby': 'confirm-title' }, on: { close: () => trigger.focus() } },
+    { class: 'confirm', attrs: { 'aria-labelledby': 'confirm-title', 'aria-describedby': 'confirm-desc' }, on: { close: () => trigger.isConnected && trigger.focus() } },
     h('h2', { class: 'panel__title', text: '이 브라우저에 저장된 기록을 모두 삭제할까요?', attrs: { id: 'confirm-title' } }),
-    h('p', { text: '모든 계정의 비교 기록이 지워지고 되돌릴 수 없어요. 내려받은 기록 파일은 지워지지 않아요.' }),
+    h('p', { text: '모든 계정의 비교 기록이 지워지고 되돌릴 수 없어요. 내려받은 기록 파일은 지워지지 않아요.', attrs: { id: 'confirm-desc' } }),
     h('div', { class: 'compare-actions' }, cancel, confirm),
   )
 

@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest'
 import { strToU8, zipSync } from 'fflate'
-import { CorruptZipError, MixedAccountsError, readInputs, readJsonEntries, readLooseFiles } from '../src/input/readZip'
+import { CorruptZipError, MixedAccountsError, MixedExportsError, readInputs, readJsonEntries, readLooseFiles } from '../src/input/readZip'
 import { classifyInput, diagnostics } from '../src/input/classify'
-import { parseExport } from '../src/parse/export'
+import { parseExport, wantedForCompare } from '../src/parse/export'
 import { asFile, makeExport, makeExportZip, mojibake, PATHS } from './fixtures/build'
 
 const FOLLOWING = 'connections/followers_and_following/following.json'
@@ -101,9 +101,9 @@ test('ZIP 여러 개는 합친 파일 목록으로 판별하고 하나로 합친
   expect(parseExport(json).following).toHaveLength(2)
 })
 
-test('같은 계정의 ZIP 두 개는 합쳐서 분석한다', async () => {
+test('같은 계정의 ZIP 두 개(한 내보내기가 나뉜 것: 경로가 겹치지 않음)는 합쳐서 분석한다', async () => {
   const a = makeExportZip({ username: 'same.me', omit: ['followers'] })
-  const b = makeExportZip({ username: 'same.me', omit: ['following'] })
+  const b = makeExportZip({ username: 'same.me', omit: ['following', 'personal'] })
   const d = parseExport((await readInputs([asFile(a, 'a.zip'), asFile(b, 'b.zip')])).json)
   expect(d.followers).not.toBeNull()
   expect(d.following).not.toBeNull()
@@ -177,4 +177,112 @@ test('진단 정보에는 오류 종류, 최상위 폴더, JSON 개수, 브라�
   expect(text).toContain('최상위 폴더: connections, instagram-…, media, your_instagram_activity')
   expect(text).toContain('JSON 개수: 3')
   expect(text).toContain('NAVER 앱 (Android)')
+})
+
+// ---- 최종 리뷰 지적 ----
+
+test('I1 내보낸 시각: ZIP 항목 수정 시각의 최댓값을 fileAt으로 싣는다', async () => {
+  const early = new Date(2026, 10, 1, 9, 0, 0)
+  const late = new Date(2026, 11, 7, 18, 48, 20) // ZIP 시각은 2초 단위
+  const zip = zipSync({ [FOLLOWING]: [json({ relationships_following: [] }), { mtime: early }], [PATHS.personal]: [json({ profile_user: [] }), { mtime: late }] })
+  expect((await readJsonEntries(asFile(zip))).fileAt).toBe(late.getTime())
+  expect((await readInputs([asFile(zip)])).fileAt).toBe(late.getTime())
+})
+
+test('I1 내보낸 시각: 낱개 파일은 File.lastModified의 최댓값', async () => {
+  const files = [new File(['[]'], 'followers_1.json', { lastModified: 1_700_000_000_000 }), new File(['{}'], 'following.json', { lastModified: 1_800_000_000_000 })]
+  expect((await readInputs(files)).fileAt).toBe(1_800_000_000_000)
+})
+
+test('I4 메모리: 분석에 쓰지 않는 큰 JSON은 풀지 않고 이름만 남긴다', async () => {
+  const zip = zipSync({
+    'your_instagram_activity/story_interactions/stories_viewed.json': json({ big: [1, 2, 3] }),
+    'your_instagram_activity/likes/liked_posts.json': json([{ title: 'x' }]),
+    'connections/followers_and_following/close_friends.json': json({ relationships_close_friends: [] }),
+    "preferences/your_topics/profiles_you're_not_interested_in.json": json({}),
+    'your_instagram_activity/other/suggested_profiles_viewed.json': json({}),
+    [PATHS.following]: json({ relationships_following: [] }),
+    [PATHS.personal]: json({ profile_user: [] }),
+    [PATHS.login]: json({ account_history_login_history: [] }),
+    [PATHS.message('inbox', 'a_1', 1)]: json({ messages: [] }),
+  })
+  const b = await readJsonEntries(asFile(zip))
+  expect(b.names).toHaveLength(9)
+  expect([...b.json.keys()].sort()).toEqual(
+    [
+      'connections/followers_and_following/close_friends.json',
+      "preferences/your_topics/profiles_you're_not_interested_in.json",
+      'your_instagram_activity/other/suggested_profiles_viewed.json',
+      PATHS.following,
+      PATHS.personal,
+      PATHS.login,
+      PATHS.message('inbox', 'a_1', 1),
+    ].sort(),
+  )
+})
+
+test('I4 메모리: 이전 ZIP 비교용으로는 팔로우·내 정보·DM만 읽는다', async () => {
+  const zip = zipSync({
+    'connections/followers_and_following/close_friends.json': json({}),
+    [PATHS.followers(1)]: json([]),
+    [PATHS.following]: json({ relationships_following: [] }),
+    [PATHS.personal]: json({ profile_user: [] }),
+    [PATHS.login]: json({ account_history_login_history: [] }),
+    [PATHS.message('inbox', 'a_1', 1)]: json({ messages: [] }),
+  })
+  const b = await readInputs([asFile(zip)], undefined, wantedForCompare)
+  expect([...b.json.keys()].sort()).toEqual([PATHS.followers(1), PATHS.following, PATHS.personal, PATHS.message('inbox', 'a_1', 1)].sort())
+})
+
+test('I5 낱개 대화 파일이 섞여 있었으면 looseMessages가 켜지고 dmSkippedLoose로 이어진다', async () => {
+  const b = await readInputs([new File(['{"messages":[]}'], 'message_1.json'), new File([JSON.stringify({ relationships_following: [] })], 'following.json')])
+  expect(b.looseMessages).toBe(true)
+  expect(parseExport(b.json, b).dmSkippedLoose).toBe(true)
+  const zipOnly = await readInputs([asFile(makeExportZip())])
+  expect(zipOnly.looseMessages).toBe(false)
+  expect(parseExport(zipOnly.json, zipOnly).dmSkippedLoose).toBe(false)
+})
+
+test('I6 같은 경로가 두 ZIP에 함께 있으면(다른 날 받은 내보내기) MixedExportsError', async () => {
+  const a = asFile(makeExportZip({ username: 'same.me' }), 'a.zip')
+  const b = asFile(makeExportZip({ username: 'same.me', followers: [['new.one']] }), 'b.zip')
+  await expect(readInputs([a, b])).rejects.toBeInstanceOf(MixedExportsError)
+})
+
+test('M2 JSON 항목 하나가 깨져도 그 항목만 건너뛰고 개수를 남긴다', async () => {
+  const zip = zipSync({ [PATHS.followers(1)]: strToU8('[{"broken'), [PATHS.following]: json({ relationships_following: [] }) })
+  const b = await readJsonEntries(asFile(zip))
+  expect([...b.json.keys()]).toEqual([PATHS.following])
+  expect(b.skipped).toBe(1)
+  expect(diagnostics(b.names, 'no-follow-data', 'x', b.skipped)).toContain('읽지 못한 JSON: 1')
+})
+
+test('M3 아주 깊게 중첩된 JSON 항목은 그 항목만 건너뛴다', async () => {
+  const deep = '['.repeat(100_000) + ']'.repeat(100_000)
+  const zip = zipSync({ [PATHS.followers(1)]: strToU8(deep), [PATHS.following]: json({ relationships_following: [] }) })
+  const b = await readJsonEntries(asFile(zip))
+  expect([...b.json.keys()]).toEqual([PATHS.following])
+  expect(b.skipped).toBe(1)
+})
+
+test('M7 진단 정보의 최상위 폴더는 알려진 이름만, 나머지는 "기타 N개"', () => {
+  const names = ['connections/a.json', 'my_secret_folder/x.json', 'another-private/y.json', 'media/a.jpg']
+  const text = diagnostics(names, 'unknown', 'x')
+  expect(text).toContain('최상위 폴더: connections, media, 기타 2개')
+  expect(text).not.toContain('secret')
+})
+
+test('M8 낱개 업로드에서 Threads의 같은 이름 파일이 먼저 와도 Instagram 파일을 쓴다', async () => {
+  const ex = makeExport({ username: 'real.me', following: ['ig.a'], threadsApp: true })
+  const file = (path: string) => new File([JSON.stringify(ex.get(path))], path.slice(path.lastIndexOf('/') + 1))
+  const b = await readInputs([file(PATHS.threadsFollowing), file(PATHS.following), file(PATHS.threadsPersonal), file(PATHS.personal)])
+  const d = parseExport(b.json)
+  expect(d.following?.map((f) => f.username)).toEqual(['ig.a'])
+  expect(d.me.username).toBe('real.me')
+})
+
+test('M12 확장자 없는 ZIP도 첫 4바이트(PK\\x03\\x04)로 알아본다', async () => {
+  const b = await readInputs([asFile(makeExportZip({ username: 'noext.me' }), 'download')])
+  expect(classifyInput(b.names)).toBe('instagram-json')
+  expect(parseExport(b.json).me.username).toBe('noext.me')
 })

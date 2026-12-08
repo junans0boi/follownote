@@ -105,21 +105,22 @@ test('기록 파일을 읽을 때 모르는 필드는 버린다', () => {
 
 test('비교 기준: 앞에 온 것(이전 ZIP → 기록 파일 → 저장된 기록)을 쓰고, 내 아이디가 다르면 비교하지 않는다', () => {
   const cur = snap({ followers: people('a', 'b') })
-  const zip = { snapshot: snap({ followers: people('a') }), source: 'zip' as const }
-  const file = { snapshot: snap({ followers: people('z') }), source: 'file' as const }
+  // 기준은 이번(takenAt 1000)보다 먼저 내보낸 것이어야 비교한다.
+  const zip = { snapshot: snap({ takenAt: 500, followers: people('a') }), source: 'zip' as const }
+  const file = { snapshot: snap({ takenAt: 500, followers: people('z') }), source: 'file' as const }
   const r = compareWith(cur, [null, zip, file])
   expect(r.kind === 'diff' && ids(r.diff.newFollowers)).toEqual(['b'])
   expect(r.kind === 'diff' && r.base.source).toBe('zip')
   expect(compareWith(cur, [null, null]).kind).toBe('none')
-  const other = compareWith(cur, [{ snapshot: snap({ username: 'someone' }), source: 'file' }, zip])
+  const other = compareWith(cur, [{ snapshot: snap({ username: 'someone', takenAt: 500 }), source: 'file' }, zip])
   expect(other).toMatchObject({ kind: 'other-account', base: { source: 'file' } })
 })
 
-test('저장된 기록 고르기: 이번보다 앞선 것 중 최신, 없으면 같은 시각의 것', () => {
+test('저장된 기록 고르기: 이번보다 앞선 것 중 최신, 같은 시각의 것(같은 내보내기)은 쓰지 않는다', () => {
   const list = [snap({ takenAt: 1 }), snap({ takenAt: 5 }), snap({ takenAt: 9 })]
   expect(pickLatest(list, 9)?.takenAt).toBe(5)
   expect(pickLatest(list, 7)?.takenAt).toBe(5)
-  expect(pickLatest([snap({ takenAt: 9 })], 9)?.takenAt).toBe(9)
+  expect(pickLatest([snap({ takenAt: 9 })], 9)).toBeNull()
   expect(pickLatest([], 9)).toBeNull()
 })
 

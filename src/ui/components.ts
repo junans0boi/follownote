@@ -118,8 +118,16 @@ export function announcer(): { el: HTMLElement; say: (text: string) => void } {
   return { el, say: debounce((text: string) => { el.textContent = text }, 300) }
 }
 
-/** DM이 없는 내보내기(threads === null)에서 DM 관련 탭이 보여줄 빈 상태. 메시지까지 포함해 다시 받는 법을 안내한다. */
-export function noDmData(): HTMLElement {
+/**
+ * DM이 없는 내보내기(threads === null)에서 DM 관련 탭이 보여줄 빈 상태. 메시지까지 포함해 다시 받는 법을 안내한다.
+ * skippedLoose(ExportData.dmSkippedLoose)면 대화 파일은 있었지만 낱개라 못 읽은 것이니 ZIP 그대로 올리라고 안내한다.
+ */
+export function noDmData(skippedLoose = false): HTMLElement {
+  if (skippedLoose)
+    return emptyState(
+      'DM을 읽지 못했어요',
+      '낱개 파일로는 DM을 읽을 수 없어요. ZIP을 압축 풀지 말고 그대로 올려 주세요. 대화마다 같은 이름의 파일(message_1.json)이 있어서 폴더 구조가 필요해요.',
+    )
   return emptyState(
     'DM 데이터 없음',
     '이 내보내기에는 메시지가 들어 있지 않아요. 아래처럼 다시 받아서 올리면 볼 수 있어요.',

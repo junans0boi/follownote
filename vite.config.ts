@@ -21,5 +21,7 @@ const csp = (): Plugin => ({
 
 export default defineConfig({
   plugins: [csp()],
+  // modulepreload 폴리필은 fetch()로 모듈을 미리 받는다. 번들이 하나라 필요 없고, 요청 API가 번들에 남지 않게 끈다.
+  build: { modulePreload: { polyfill: false } },
   test: { include: ['tests/**/*.test.ts'] },
 })

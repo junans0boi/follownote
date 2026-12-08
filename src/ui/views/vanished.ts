@@ -8,7 +8,7 @@ const day = (ms: number): string => (ms ? new Date(ms).toLocaleDateString('ko-KR
 /** 사라진 사람 탭: 상대가 "Instagram 사용자"로 바뀐 1:1 대화와 미리보기. */
 export function renderVanished(el: HTMLElement, d: ExportData): void {
   const title = viewTitle('사라진 사람')
-  if (d.threads === null) return el.replaceChildren(title, noDmData())
+  if (d.threads === null) return el.replaceChildren(title, noDmData(d.dmSkippedLoose))
 
   const items = vanishedThreads(d.threads, d.me.name)
   const former = formerPartners()

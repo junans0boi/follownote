@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check:dist": "CHECK_DIST=1 vitest run tests/dist.test.ts"
   },
   "dependencies": {
     "fflate": "^0.8.4"

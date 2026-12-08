@@ -13,13 +13,21 @@ export function fixText(s: string): string {
   }
 }
 
-/** 객체·배열 안의 모든 문자열 값과 키를 복원한 새 값을 돌려준다. */
+/**
+ * 객체·배열 안의 모든 문자열 값과 키를 복원한 새 값을 돌려준다.
+ * 아주 깊은 중첩은 RangeError(호출 스택)를 던진다. 부르는 쪽이 그 항목만 건너뛴다.
+ */
 export function fixDeep<T>(v: T): T {
   if (typeof v === 'string') return fixText(v) as T
   if (Array.isArray(v)) return v.map(fixDeep) as T
   if (v && typeof v === 'object') {
     const out: Record<string, unknown> = {}
-    for (const [k, x] of Object.entries(v)) out[fixText(k)] = fixDeep(x)
+    for (const [k, x] of Object.entries(v)) {
+      const key = fixText(k)
+      // JSON의 "__proto__"는 보통 키다. 대입하면 프로토타입이 바뀌므로 자기 속성으로 정의한다.
+      if (key === '__proto__') Object.defineProperty(out, key, { value: fixDeep(x), enumerable: true, writable: true, configurable: true })
+      else out[key] = fixDeep(x)
+    }
     return out as T
   }
   return v

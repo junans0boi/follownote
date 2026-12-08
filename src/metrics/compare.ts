@@ -8,7 +8,7 @@ import { isGroup, vanishedThreads } from './vanished'
 export interface SnapshotThread { id: string; partner: string; vanished: boolean }
 export interface Snapshot {
   username: string
-  takenAt: number // = ExportData.exportedAt (ms)
+  takenAt: number // 내보낸 시각(ms) = ExportData.exportedFileAt, 모르면 exportedAt. 정렬·표시·저장 키에 쓴다
   followers: FollowEntry[] | null
   following: FollowEntry[] | null
   threads: SnapshotThread[] | null // 1:1 대화만
@@ -26,7 +26,7 @@ export function toSnapshot(d: ExportData): Snapshot {
   const vanished = new Set(vanishedThreads(d.threads ?? [], d.me.name).map((v) => v.threadId))
   return {
     username: d.me.username,
-    takenAt: d.exportedAt,
+    takenAt: d.exportedFileAt || d.exportedAt,
     followers: d.followers?.map(({ username, since }) => ({ username, since })) ?? null,
     following: d.following?.map(({ username, since }) => ({ username, since })) ?? null,
     threads:
@@ -36,16 +36,18 @@ export function toSnapshot(d: ExportData): Snapshot {
   }
 }
 
-const names = (xs: FollowEntry[]) => new Set(xs.map((x) => x.username))
+const names = (xs: FollowEntry[] | null) => new Set(xs?.map((x) => x.username))
 
 export function compareSnapshots(prev: Snapshot, cur: Snapshot): SnapshotDiff {
   const pf = prev.followers, cf = cur.followers, pg = prev.following, cg = cur.following
-  const goneBoth = pf && cf && pg && cg ? pf.filter((x) => names(pg).has(x.username) && !names(cf).has(x.username) && !names(cg).has(x.username)) : null
-  const gone = names(goneBoth ?? [])
+  // 아이디 Set은 한 번씩만 만든다(filter 안에서 만들면 O(n·m)).
+  const pfs = names(pf), cfs = names(cf), pgs = names(pg), cgs = names(cg)
+  const goneBoth = pf && cf && pg && cg ? pf.filter((x) => pgs.has(x.username) && !cfs.has(x.username) && !cgs.has(x.username)) : null
+  const gone = names(goneBoth)
   const before = new Map(prev.threads?.map((t) => [t.id, t]))
   return {
-    newFollowers: pf && cf ? cf.filter((x) => !names(pf).has(x.username)) : null,
-    unfollowed: pf && cf ? pf.filter((x) => !names(cf).has(x.username) && !gone.has(x.username)) : null,
+    newFollowers: pf && cf ? cf.filter((x) => !pfs.has(x.username)) : null,
+    unfollowed: pf && cf ? pf.filter((x) => !cfs.has(x.username) && !gone.has(x.username)) : null,
     goneBoth,
     newlyVanished:
       prev.threads && cur.threads
@@ -62,13 +64,18 @@ export interface Baseline { snapshot: Snapshot; source: 'zip' | 'file' | 'saved'
 export type Comparison =
   | { kind: 'diff'; diff: SnapshotDiff; base: Baseline }
   | { kind: 'other-account'; base: Baseline }
+  | { kind: 'newer-base'; base: Baseline } // 기준이 이번 것보다 나중에 내보낸 것. 파일을 바꿔 고른 경우라 비교하지 않는다
   | { kind: 'none' }
 
-/** bases는 우선순위 순서로 넘긴다. 처음 있는 것 하나만 쓰고, 내 아이디가 다르면 비교하지 않는다. */
+/**
+ * bases는 우선순위 순서로 넘긴다. 처음 있는 것 하나만 쓰고, 내 아이디가 다르면 비교하지 않는다.
+ * 내보낸 시각이 이번과 같은 기준은 같은 내보내기라 건너뛴다(자기 자신과 비교하지 않는다).
+ */
 export function compareWith(cur: Snapshot, bases: (Baseline | null)[]): Comparison {
-  const base = bases.find((b) => b !== null)
+  const base = bases.find((b) => b !== null && b.snapshot.takenAt !== cur.takenAt)
   if (!base) return { kind: 'none' }
   if (base.snapshot.username !== cur.username) return { kind: 'other-account', base }
+  if (base.snapshot.takenAt > cur.takenAt) return { kind: 'newer-base', base }
   return { kind: 'diff', diff: compareSnapshots(base.snapshot, cur), base }
 }
 
