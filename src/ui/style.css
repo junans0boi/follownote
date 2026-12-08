@@ -460,3 +460,28 @@ a {
     padding-top: var(--space-6);
   }
 }
+
+/* ---------- 입력 진행·오류 (#14) ---------- */
+
+.dropzone__progress {
+  width: 100%;
+  max-width: 20rem;
+  accent-color: var(--color-accent);
+}
+.error__note:empty {
+  display: none;
+}
+.error__note {
+  font-size: var(--text-secondary);
+}
+.error__details {
+  width: 100%;
+  padding: var(--space-2);
+  font: inherit;
+  font-size: var(--text-secondary);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-raised);
+  color: var(--color-text);
+  resize: vertical;
+}
