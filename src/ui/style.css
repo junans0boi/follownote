@@ -460,3 +460,105 @@ a {
     padding-top: var(--space-6);
   }
 }
+
+/* ---------- 맞팔 탭 (#13) ---------- */
+
+.follow-seg {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+  padding: var(--space-1);
+  background: var(--color-sunken);
+  border-radius: var(--radius);
+}
+.follow-seg__btn {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: var(--tap);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-badge-text); /* sunken 위 8.5:1 */
+  font: inherit;
+  font-size: var(--text-secondary);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+  cursor: pointer;
+}
+.follow-seg__btn[aria-pressed='true'] {
+  background: var(--color-raised);
+  color: var(--color-accent); /* 면 위 6.3:1 이상 */
+  box-shadow: var(--shadow-soft);
+}
+.follow-seg__count {
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.follow-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+}
+.field {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.field__label {
+  font-size: var(--text-secondary);
+  font-weight: var(--weight-medium);
+}
+.field__input {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-raised);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-body); /* 16px 미만이면 iOS가 확대한다 */
+}
+
+.follow-results {
+  display: grid;
+  gap: var(--space-3);
+}
+.follow-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.list__row.follow-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: 0;
+}
+.follow-row__link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+}
+.follow-row__link:hover {
+  text-decoration: underline;
+}
+.follow-row__date {
+  color: var(--color-muted);
+  font-size: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.follow-more {
+  justify-self: center;
+}

@@ -6,10 +6,12 @@ import { button, errorBox } from './ui/components'
 import { mountShell, tabFromHash, type Tab } from './ui/shell'
 import { mountStart, type StartScreen } from './ui/start'
 import { renderSummary } from './ui/views'
+import { renderFollow } from './ui/views/follow'
 
 // 탭별 화면. 여기에 든 탭만 내비게이션에 보인다. 이후 티켓은 줄을 더한다.
 const VIEWS: Partial<Record<Tab, (el: HTMLElement, d: ExportData) => void>> = {
   summary: renderSummary,
+  follow: renderFollow,
 }
 const TABS = Object.keys(VIEWS) as Tab[]
 
