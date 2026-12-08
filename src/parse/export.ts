@@ -92,6 +92,7 @@ export function parseExport(json: Map<string, unknown>): ExportData {
     privacy: null,
     profileChanges: null,
     activity: null,
+    names: null,
     exportedAt: 0,
   }
   const paths = [...json.keys()].sort(new Intl.Collator('en', { numeric: true }).compare)
@@ -105,6 +106,7 @@ export function parseExport(json: Map<string, unknown>): ExportData {
       if (Array.isArray(body)) p.apply(d, body, path)
     }
   }
+  d.names = collectNames(json)
   // DM은 한 대화의 여러 파일을 함께 봐야 해서 PARSERS(파일 하나씩)가 아니라 경로 전체로 읽는다.
   d.threads = parseThreads(json)
   if (d.threads) d.me.name = dmSelf(d.threads, d.me)
@@ -225,4 +227,38 @@ function activityRow(x: unknown): ActivityRow {
     else fields[label] = 'value' in lv ? str(lv.value) : lv.timestamp_value ? new Date(num(lv.timestamp_value) * 1000).toISOString() : ''
   }
   return { ts: num(e.timestamp), fields }
+}
+
+// ---------- 아이디 → 표시 이름 ----------
+
+const USERNAME_LABELS = ['사용자 이름', 'Username']
+const NAME_LABELS = ['이름', 'Name']
+
+/**
+ * label_values에 "사용자 이름"과 "이름"이 함께 든 항목을 모은다(친한 친구, 추천 제외, 최근 언팔 등).
+ * 실데이터에서 팔로우 목록의 약 1할만 이름이 잡힌다. DM·Threads 파일은 보지 않는다.
+ */
+function collectNames(json: Map<string, unknown>): Map<string, string> | null {
+  const names = new Map<string, string>()
+  const walk = (v: unknown): void => {
+    if (Array.isArray(v)) return v.forEach(walk)
+    if (!v || typeof v !== 'object') return
+    const lv = (v as Obj).label_values
+    if (Array.isArray(lv)) {
+      let username = ''
+      let name = ''
+      for (const x of lv.map(obj)) {
+        if (USERNAME_LABELS.includes(str(x.label))) username = str(x.value)
+        else if (NAME_LABELS.includes(str(x.label))) name = str(x.value)
+      }
+      if (username && name && !names.has(username)) names.set(username, name)
+    }
+    Object.values(v).forEach(walk)
+  }
+  for (const [path, value] of json) {
+    const p = `/${path}`
+    if (p.includes('/threads/') || p.includes('/messages/')) continue
+    walk(value)
+  }
+  return names.size ? names : null
 }

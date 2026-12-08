@@ -46,5 +46,7 @@ export interface ExportData {
   privacy: PrivacyEvent[] | null // #17
   profileChanges: ProfileChange[] | null // #17
   activity: ActivityRow[] | null // #17
+  /** 아이디 → 표시 이름. 팔로워·팔로잉 파일에는 이름이 없어 친한 친구·추천 제외 같은 다른 파일에서 모은다. 없으면 null */
+  names: Map<string, string> | null
   exportedAt: number // 파싱한 모든 타임스탬프 중 최댓값, ms. 없으면 0
 }

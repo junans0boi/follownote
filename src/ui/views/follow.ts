@@ -7,6 +7,8 @@ type Kind = 'notFollowingBack' | 'fans' | 'mutual'
 
 const PAGE = 200 // 수천 명 목록은 이만큼씩 나눠 그린다
 const DEACTIVATED = '비활성화한 계정이 섞여 있을 수 있음'
+// 팔로워·팔로잉 파일에는 아이디만 있다. 이름은 다른 파일(친한 친구, 추천 제외 등)에 남은 계정만 보인다.
+const NAMES_NOTE = 'Instagram 내보내기의 팔로워·팔로잉 목록에는 아이디만 있어요. 이름은 친한 친구, 숨긴 추천 같은 다른 파일에 남아 있는 계정만 함께 보여요.'
 
 const KINDS: { key: Kind; label: string; date: string; empty: [string, string]; estimate?: boolean }[] = [
   { key: 'notFollowingBack', label: '맞팔 아님', date: '내가 팔로우한 날', empty: ['맞팔 아닌 계정이 없어요', '내가 팔로우하는 계정이 모두 나를 팔로우하고 있어요.'], estimate: true },
@@ -14,10 +16,11 @@ const KINDS: { key: Kind; label: string; date: string; empty: [string, string]; 
   { key: 'mutual', label: '서로 팔로우', date: '내가 팔로우한 날', empty: ['서로 팔로우하는 계정이 없어요', '내가 팔로우하면서 나를 팔로우하는 계정이 아직 없어요.'] },
 ]
 
-/** 아이디 검색(대소문자·앞의 @ 무시)과 정렬. 날짜순은 최근 먼저. */
-export function pickVisible(items: FollowEntry[], query: string, order: FollowOrder): FollowEntry[] {
+/** 아이디·이름 검색(대소문자·앞의 @ 무시)과 정렬. 날짜순은 최근 먼저. */
+export function pickVisible(items: FollowEntry[], query: string, order: FollowOrder, names?: Map<string, string> | null): FollowEntry[] {
   const q = query.trim().replace(/^@/, '').toLowerCase()
-  const hits = q ? items.filter((e) => e.username.toLowerCase().includes(q)) : [...items]
+  const match = (e: FollowEntry) => e.username.toLowerCase().includes(q) || !!names?.get(e.username)?.toLowerCase().includes(q)
+  const hits = q ? items.filter(match) : [...items]
   return hits.sort((a, b) => (order === 'date' && b.since - a.since) || a.username.localeCompare(b.username, 'en'))
 }
 
@@ -25,7 +28,7 @@ export const profileUrl = (username: string): string => `https://www.instagram.c
 
 const day = (since: number): string => (since ? new Date(since * 1000).toLocaleDateString('ko-KR') : '날짜 없음')
 
-function row(e: FollowEntry): HTMLLIElement {
+function row(e: FollowEntry, name?: string): HTMLLIElement {
   return h(
     'li',
     { class: 'list__row follow-row' },
@@ -33,7 +36,8 @@ function row(e: FollowEntry): HTMLLIElement {
     h(
       'a',
       { class: 'follow-row__link', attrs: { href: profileUrl(e.username), target: '_blank', rel: 'noopener noreferrer' } },
-      `@${e.username}`,
+      h('span', { class: 'follow-row__id', text: `@${e.username}` }),
+      name ? h('span', { class: 'follow-row__name', text: name }) : null,
       h('span', { class: 'sr-only', text: ' (새 탭에서 Instagram 프로필 열기)' }),
     ),
     h('span', { class: 'follow-row__date', text: day(e.since) }),
@@ -82,7 +86,7 @@ export function renderFollow(el: HTMLElement, d: ExportData): void {
     const k = KINDS.find((x) => x.key === kind)!
     segButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(KINDS[i].key === kind)))
     const all = lists[kind]
-    const shown = pickVisible(all, search.value, order)
+    const shown = pickVisible(all, search.value, order, d.names)
     const q = search.value.trim()
     count.textContent = q ? `${k.label} ${fmt(all.length)}명 중 ${fmt(shown.length)}명` : `${k.label} ${fmt(all.length)}명 · 날짜는 ${k.date}`
 
@@ -98,7 +102,7 @@ export function renderFollow(el: HTMLElement, d: ExportData): void {
 
     if (shown.length === 0) {
       const empty = q
-        ? emptyState(`"${q}"와 맞는 아이디가 없어요`, '아이디 일부만 입력해도 찾을 수 있어요.', button('검색 지우기', () => { search.value = ''; draw(); search.focus() }))
+        ? emptyState(`"${q}"와 맞는 계정이 없어요`, '아이디나 이름 일부만 입력해도 찾을 수 있어요.', button('검색 지우기', () => { search.value = ''; draw(); search.focus() }))
         : emptyState(...k.empty)
       results.replaceChildren(head, note ?? '', empty)
       return
@@ -113,7 +117,7 @@ export function renderFollow(el: HTMLElement, d: ExportData): void {
     })
     more.classList.add('follow-more')
     function page(): void {
-      ul.append(...shown.slice(drawn, drawn + PAGE).map(row))
+      ul.append(...shown.slice(drawn, drawn + PAGE).map((e) => row(e, d.names?.get(e.username))))
       drawn = Math.min(drawn + PAGE, shown.length)
       const rest = shown.length - drawn
       more.textContent = `${fmt(Math.min(rest, PAGE))}명 더 보기 (남은 ${fmt(rest)}명)`
@@ -129,10 +133,11 @@ export function renderFollow(el: HTMLElement, d: ExportData): void {
     h(
       'div',
       { class: 'follow-tools' },
-      h('div', { class: 'field' }, h('label', { class: 'field__label', text: '아이디 검색', attrs: { for: 'follow-search' } }), search),
+      h('div', { class: 'field' }, h('label', { class: 'field__label', text: '아이디·이름 검색', attrs: { for: 'follow-search' } }), search),
       h('div', { class: 'field' }, h('label', { class: 'field__label', text: '정렬', attrs: { for: 'follow-sort' } }), sort),
     ),
     count,
+    h('p', { class: 'muted follow-names-note', text: NAMES_NOTE }),
     results,
   )
   draw()
