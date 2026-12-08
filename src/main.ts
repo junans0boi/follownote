@@ -11,12 +11,14 @@ import { renderSummary } from './ui/views'
 import { renderFollow } from './ui/views/follow'
 import { renderVanished } from './ui/views/vanished'
 import { renderSecurity } from './ui/views/security'
+import { renderDm } from './ui/views/dm'
 
 // 탭별 화면. 여기에 든 탭만 내비게이션에 보인다. 이후 티켓은 줄을 더한다.
 const VIEWS: Partial<Record<Tab, (el: HTMLElement, d: ExportData) => void>> = {
   summary: renderSummary,
   follow: renderFollow,
   vanished: renderVanished,
+  dm: renderDm,
   security: renderSecurity,
 }
 const TABS = Object.keys(VIEWS) as Tab[]
