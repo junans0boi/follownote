@@ -102,6 +102,20 @@ export async function prepareCompare(d: ExportData, previous: File[], onProgress
   }
 }
 
+/**
+ * 이전 기록(이전 ZIP → 기록 파일 → 저장된 기록)에서 대화 ID별 예전 상대 이름을 모은다.
+ * 사라진 사람 탭이 "Instagram 사용자"가 되기 전 이름을 보여 주는 데 쓴다. 내 아이디가 다른 기록은 쓰지 않는다.
+ */
+export function formerPartners(): Map<string, string> {
+  const out = new Map<string, string>()
+  if (!state) return out
+  for (const b of [state.zip, state.file, state.saved]) {
+    if (!b || b.snapshot.username !== state.cur.username) continue
+    for (const t of b.snapshot.threads ?? []) if (!t.vanished && t.partner && !out.has(t.id)) out.set(t.id, t.partner)
+  }
+  return out
+}
+
 /** "분석할 때마다 기록 저장" 체크박스. 시작 화면과 비교 화면에서 같은 설정(localStorage)을 바꾼다. */
 export function saveToggle(): HTMLElement {
   const box = h('input', { attrs: { type: 'checkbox' }, on: { change: () => setSavingEnabled(box.checked) } })

@@ -869,3 +869,17 @@ a {
 .confirm::backdrop {
   background: rgba(28, 31, 36, 0.4);
 }
+
+/* 사라진 사람의 예전 이름 */
+.vanished__former {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+}
+.vanished__former-name {
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+

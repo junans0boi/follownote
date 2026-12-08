@@ -1,6 +1,7 @@
 import { vanishedThreads, type VanishedThread } from '../../metrics/vanished'
 import type { ExportData } from '../../parse/types'
 import { badge, emptyState, estimateBadge, fmt, h, list, noDmData, viewTitle } from '../components'
+import { formerPartners } from './compare'
 
 const day = (ms: number): string => (ms ? new Date(ms).toLocaleDateString('ko-KR') : '—')
 
@@ -10,6 +11,21 @@ export function renderVanished(el: HTMLElement, d: ExportData): void {
   if (d.threads === null) return el.replaceChildren(title, noDmData())
 
   const items = vanishedThreads(d.threads, d.me.name)
+  const former = formerPartners()
+  // 예전 표시 이름 → 아이디. 이번 내보내기의 이름 목록에서 한 명으로만 맞을 때만 쓴다.
+  const idOf = new Map<string, string | null>()
+  for (const [u, n] of d.names ?? []) idOf.set(n, idOf.has(n) ? null : u)
+  const who = (v: VanishedThread) => {
+    const name = former.get(v.threadId)
+    if (!name) return null
+    const id = idOf.get(name)
+    return h(
+      'p',
+      { class: 'vanished__former' },
+      h('span', { class: 'vanished__former-name', text: id ? `${name} · @${id}` : name }),
+      estimateBadge('이전 기록에서 대화 ID가 같은 대화의 상대 이름이에요'),
+    )
+  }
   const preview = (v: VanishedThread) =>
     v.preview.map((m) =>
       h(
@@ -29,6 +45,7 @@ export function renderVanished(el: HTMLElement, d: ExportData): void {
         badge(v.box === 'inbox' ? '받은편지함' : '메시지 요청'),
         h('span', { class: 'vanished__meta', text: `${day(v.first)} – ${day(v.last)}` }),
       ),
+      who(v),
       h('p', { class: 'vanished__meta', text: `메시지 ${fmt(v.mine + v.theirs)}개 · 나 ${fmt(v.mine)} / 상대 ${fmt(v.theirs)}` }),
       h('ol', { class: 'vanished__preview', attrs: { 'aria-label': '최근 메시지' } }, ...preview(v)),
     )
@@ -47,7 +64,9 @@ export function renderVanished(el: HTMLElement, d: ExportData): void {
     }),
     h('p', {
       class: 'muted',
-      text: '사라진 계정은 내보내기 어디에도 아이디와 이름이 남지 않아요. 이전 내보내기나 기록 파일이 있으면 비교 탭에서 예전 이름을 확인할 수 있어요.',
+      text: former.size
+        ? '사라진 계정은 이번 내보내기에 아이디와 이름이 남지 않아요. 이전 기록에서 같은 대화를 찾은 경우 예전 이름을 함께 보여요.'
+        : '사라진 계정은 내보내기 어디에도 아이디와 이름이 남지 않아요. 시작 화면에서 이전 ZIP이나 기록 파일을 함께 올리면 예전 이름을 볼 수 있어요.',
     }),
     list(items, row, {
       label: '사라진 사람 대화',
