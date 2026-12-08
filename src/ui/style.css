@@ -978,3 +978,78 @@ a {
     padding: 0 var(--space-2); /* 375px에서 탭 6개가 한 줄에 들어가게 */
   }
 }
+
+/* ---------- 요약 (#18) ---------- */
+.summary-head {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+/* 긴 아이디를 단어 중간에서 끊지 않고 한 줄로 줄인다. 전체는 title로 */
+.summary-head__id {
+  font-size: var(--text-h3);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.summary-note {
+  font-size: var(--text-secondary);
+}
+.shortcut {
+  padding: 0;
+}
+.shortcut__link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-text);
+  text-decoration: none;
+}
+.shortcut__link:hover {
+  background: var(--color-canvas);
+}
+.shortcut__label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
+}
+.shortcut__value {
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.shortcut__value--none {
+  color: var(--color-muted);
+  font-weight: var(--weight-regular);
+  font-size: var(--text-secondary);
+}
+/* 다음 화면으로 간다는 표시(›). 글자 대신 테두리로 그린다 */
+.shortcut__link::after {
+  content: '';
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-top: 2px solid var(--color-muted);
+  border-right: 2px solid var(--color-muted);
+  transform: rotate(45deg);
+}
+.faq + .faq {
+  border-top: 1px solid var(--color-border);
+}
+.faq summary {
+  min-height: var(--tap);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+.faq p {
+  padding-bottom: var(--space-3);
+}

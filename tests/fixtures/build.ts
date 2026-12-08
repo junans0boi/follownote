@@ -62,6 +62,8 @@ export interface ExportOpts {
   profileActivity?: { ts: number; type: string; detail?: Record<string, string> }[]
   /** 보안 파일의 키·라벨 언어. 실데이터(한국어 내보내기)는 login·status·profile_changes 키가 영어였다 */
   securityLang?: 'ko' | 'en'
+  /** 공식 인사이트(#18). 값은 내보내기처럼 문자열("1,234"). 키 언어 기본 'ko'(실데이터 확인), 'en'은 가정 */
+  insights?: InsightOpts
 }
 
 // 보안 파일 키. 'en'은 실데이터에서 확인한 키, 'ko'는 현지화됐을 때를 가정한 키다(profile_activity는 반대로 'ko'가 확인한 값).
@@ -196,6 +198,7 @@ export function makeExport(opts: ExportOpts = {}): Map<string, unknown> {
     })
   }
   addSecurity(m, opts)
+  if (opts.insights) addInsights(m, opts.insights)
   return m
 }
 
@@ -211,4 +214,39 @@ function breakDeep(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(breakDeep)
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [mojibake(k), breakDeep(x)]))
   return v
+}
+
+// ---------- 공식 인사이트 (#18) ----------
+
+export const INSIGHT_PATHS = {
+  reach: 'logged_information/past_instagram_insights/profiles_reached.json',
+  audience: 'logged_information/past_instagram_insights/audience_insights.json',
+}
+
+/** 값은 내보내기처럼 문자열("1,234"). 빼면 그 키가 없는 파일이 된다. 키 언어 기본 'ko'(실데이터 확인), 'en'은 가정. */
+export interface InsightOpts {
+  lang?: 'ko' | 'en'
+  period?: string
+  profileVisits?: string
+  follows?: string
+  unfollows?: string
+}
+
+// 'ko'는 실데이터에서 확인한 키, 'en'은 영어 내보내기를 가정한 키다. 숫자 아닌 키(도달·델타)도 함께 넣어 실제 모양을 본뜬다.
+const INSIGHT_KEYS = {
+  ko: { period: '기간', reached: '도달한 계정', visits: '프로필 방문', delta: '프로필 방문 델타', followers: '팔로워', follows: '팔로우', unfollows: '팔로우 취소' },
+  en: { period: 'Date Range', reached: 'Accounts reached', visits: 'Profile visits', delta: 'Profile visits delta', followers: 'Followers', follows: 'Follows', unfollows: 'Unfollows' },
+}
+
+function addInsights(m: Map<string, unknown>, o: InsightOpts): void {
+  const k = INSIGHT_KEYS[o.lang ?? 'ko']
+  const row = (values: Record<string, string | undefined>) => [
+    {
+      title: '',
+      media_map_data: {},
+      string_map_data: Object.fromEntries(Object.entries(values).flatMap(([key, v]) => (v === undefined ? [] : [[key, mapValue(v)]]))),
+    },
+  ]
+  m.set(INSIGHT_PATHS.reach, { organic_insights_reach: row({ [k.period]: o.period, [k.reached]: '5,000', [k.visits]: o.profileVisits, [k.delta]: '+3%' }) })
+  m.set(INSIGHT_PATHS.audience, { organic_insights_audience: row({ [k.period]: o.period, [k.followers]: '321', [k.follows]: o.follows, [k.unfollows]: o.unfollows }) })
 }

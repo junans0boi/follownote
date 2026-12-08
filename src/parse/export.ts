@@ -77,6 +77,17 @@ export const PARSERS: FileParser[] = [
     file: /^profile_activity\.json$/,
     apply: (d, v) => (d.activity ??= []).push(...arr(v).map(activityRow)),
   },
+  // 공식 인사이트 (#18). 한국어 키는 실데이터 확인, 영어 키는 가정.
+  {
+    file: /^profiles_reached\.json$/,
+    key: 'organic_insights_reach',
+    apply: (d, v) => addInsights(d, v, { profileVisits: IK.visits }),
+  },
+  {
+    file: /^audience_insights\.json$/,
+    key: 'organic_insights_audience',
+    apply: (d, v) => addInsights(d, v, { follows: IK.follows, unfollows: IK.unfollows }),
+  },
 ]
 
 /** readJsonEntries가 꺼낸 JSON 묶음(경로 → 값)을 ExportData 하나로 정규화한다. */
@@ -261,4 +272,33 @@ function collectNames(json: Map<string, unknown>): Map<string, string> | null {
     walk(value)
   }
   return names.size ? names : null
+}
+
+// ---------- 공식 인사이트 (#18) ----------
+
+// string_map_data 키 후보(소문자로 비교): [한국어(실데이터 확인), 영어(가정)]
+const IK = {
+  period: ['기간', 'date range'],
+  visits: ['프로필 방문', 'profile visits'],
+  follows: ['팔로우', 'follows'],
+  unfollows: ['팔로우 취소', 'unfollows'],
+}
+
+/** 숫자 문자열("63", "1,234")을 정수로. 숫자가 아니면 undefined. */
+function countValue(v: unknown): number | undefined {
+  const s = typeof v === 'number' ? String(v) : str(v).replace(/[,\s]/g, '')
+  return /^\d+$/.test(s) ? Number(s) : undefined
+}
+
+/** 인사이트 파일 하나(organic_insights_*[0].string_map_data)에서 fields에 적힌 숫자와 기간을 d.insights에 더한다. */
+function addInsights(d: ExportData, list: unknown, fields: { [F in 'profileVisits' | 'follows' | 'unfollows']?: string[] }): void {
+  const m = obj(obj(arr(list)[0]).string_map_data)
+  const get = (keys: string[]): unknown => obj(m[Object.keys(m).find((k) => keys.includes(k.toLowerCase())) ?? '']).value
+  const ins = (d.insights ??= {})
+  const period = str(get(IK.period))
+  if (period && !ins.period) ins.period = period
+  for (const [f, keys] of Object.entries(fields) as [keyof typeof fields, string[]][]) {
+    const n = countValue(get(keys))
+    if (n !== undefined) ins[f] = n
+  }
 }
