@@ -32,8 +32,8 @@ export function renderSummary(el: HTMLElement, d: ExportData): void {
     h(
       'div',
       { class: 'summary-head' },
-      // 긴 아이디는 한 줄로 줄이고 전체는 title로. 이름은 쓰지 않는다(me.name은 DM 기준이라 아이디일 수 있다).
-      d.me.username ? h('p', { class: 'summary-head__id', text: `@${d.me.username}`, attrs: { title: `@${d.me.username}` } }) : null,
+      // 긴 아이디는 자르지 않고 줄을 바꾼다. 이름은 쓰지 않는다(me.name은 DM 기준이라 아이디일 수 있다).
+      d.me.username ? h('p', { class: 'summary-head__id', text: `@${d.me.username}` }) : null,
       ranges.length ? h('p', { class: 'muted', text: `${day(from)} ~ ${day(to)} 데이터` }) : null,
     ),
     statGrid(stat('팔로워', d.followers?.length ?? null), stat('팔로잉', d.following?.length ?? null)),
@@ -41,7 +41,7 @@ export function renderSummary(el: HTMLElement, d: ExportData): void {
     shortcutsPanel(d),
     rangesPanel(ranges, d.exportedAt),
     panel(
-      h('h3', { class: 'panel__title', text: '자주 묻는 질문' }),
+      h('h2', { class: 'panel__title', text: '자주 묻는 질문' }),
       ...FAQ.map(([q, a]) => h('details', { class: 'faq' }, h('summary', {}, h('span', { text: q }), unavailableBadge()), h('p', { class: 'muted', text: a }))),
     ),
   )
@@ -53,7 +53,7 @@ function insightsPanel(d: ExportData): HTMLElement[] {
   if (!ins || (ins.profileVisits === undefined && ins.unfollows === undefined)) return []
   return [
     panel(
-      h('h3', { class: 'panel__title', text: '최근 90일 · Instagram 공식 수치' }),
+      h('h2', { class: 'panel__title', text: '최근 90일 · Instagram 공식 수치' }),
       statGrid(stat('프로필 방문', ins.profileVisits ?? null, ins.period), stat('언팔', ins.unfollows ?? null, ins.period)),
       h('p', { class: 'muted summary-note' }, unavailableBadge(), ` ${NO_VISITORS}`),
     ),
@@ -70,7 +70,7 @@ function shortcutsPanel(d: ExportData): HTMLElement {
     ['security', '드문 기기', c.rareDevices, '개', '로그인한 날이 적은 기기. 내 기기일 수도 있음'],
   ]
   return panel(
-    h('h3', { class: 'panel__title', text: '바로 가기' }),
+    h('h2', { class: 'panel__title', text: '바로 가기' }),
     h(
       'ul',
       { class: 'list', attrs: { 'aria-label': '바로 가기' } },
@@ -92,17 +92,18 @@ function shortcutsPanel(d: ExportData): HTMLElement {
 
 /** 데이터 종류별 가장 이른·늦은 날짜. 기간을 짧게 골라 받았으면 여기서 드러난다. */
 function rangesPanel(ranges: ReturnType<typeof dataRanges>, exportedAt: number): HTMLElement {
-  const title = h('h3', { class: 'panel__title', text: '데이터 종류별 기간' })
+  const title = h('h2', { class: 'panel__title', text: '데이터 종류별 기간' })
   if (!ranges.length) return panel(title, emptyState('날짜가 든 데이터가 없어요'))
   const short = looksShortPeriod(ranges, exportedAt)
   return panel(
     title,
     h(
       'div',
-      { class: 'sec-table-wrap' },
+      { class: 'sec-table-wrap', attrs: { tabindex: '0', role: 'region', 'aria-label': '데이터 종류별 기간 표' } },
       h(
         'table',
         { class: 'sec-table' },
+        h('caption', { class: 'sr-only', text: '데이터 종류별 처음과 마지막 날짜' }),
         h('thead', {}, h('tr', {}, ...['종류', '처음', '마지막'].map((t) => h('th', { text: t, attrs: { scope: 'col' } })))),
         h('tbody', {}, ...ranges.map((r) => h('tr', {}, h('th', { text: RANGE_LABELS[r.kind], attrs: { scope: 'row' } }), h('td', { text: day(r.from) }), h('td', { text: day(r.to) })))),
       ),

@@ -1,6 +1,6 @@
 import { followStatus } from '../../metrics/follow'
 import type { ExportData, FollowEntry } from '../../parse/types'
-import { button, emptyState, estimateBadge, fmt, h, viewTitle } from '../components'
+import { announcer, button, emptyState, estimateBadge, fmt, h, viewTitle } from '../components'
 
 export type FollowOrder = 'date' | 'name'
 type Kind = 'notFollowingBack' | 'fans' | 'mutual'
@@ -22,6 +22,15 @@ export function pickVisible(items: FollowEntry[], query: string, order: FollowOr
   const match = (e: FollowEntry) => e.username.toLowerCase().includes(q) || !!names?.get(e.username)?.toLowerCase().includes(q)
   const hits = q ? items.filter(match) : [...items]
   return hits.sort((a, b) => (order === 'date' && b.since - a.since) || a.username.localeCompare(b.username, 'en'))
+}
+
+/** 라디오 묶음의 화살표 키 이동. 다음에 고를 칸 번호, 해당 없는 키면 null. 끝에서는 처음으로 돈다. */
+export function radioKeyIndex(key: string, i: number, n: number): number | null {
+  if (key === 'ArrowRight' || key === 'ArrowDown') return (i + 1) % n
+  if (key === 'ArrowLeft' || key === 'ArrowUp') return (i - 1 + n) % n
+  if (key === 'Home') return 0
+  if (key === 'End') return n - 1
+  return null
 }
 
 export const profileUrl = (username: string): string => `https://www.instagram.com/${encodeURIComponent(username)}/`
@@ -50,7 +59,7 @@ export function renderFollow(el: HTMLElement, d: ExportData): void {
     el.replaceChildren(
       viewTitle('맞팔 현황'),
       emptyState(
-        `${d.followers ? '팔로잉' : '팔로워'} 파일이 내보내기에 없어요`,
+        !d.followers && !d.following ? '팔로워와 팔로잉 파일이 내보내기에 없어요' : `${d.followers ? '팔로잉' : '팔로워'} 파일이 내보내기에 없어요`,
         '맞팔을 비교하려면 팔로워와 팔로잉이 모두 필요해요. 내보내기를 받을 때 "팔로워 및 팔로잉" 항목을 포함해 다시 받아 주세요.',
       ),
     )
@@ -60,17 +69,35 @@ export function renderFollow(el: HTMLElement, d: ExportData): void {
   let kind: Kind = 'notFollowingBack'
   let order: FollowOrder = 'date'
 
-  const segButtons = KINDS.map((k) =>
+  // 셋 중 하나만 고르는 목록 선택이라 라디오 묶음이다. 화살표 키로 옮기며 고르고, Tab은 고른 칸에만 멈춘다
+  const choose = (i: number) => {
+    kind = KINDS[i].key
+    draw()
+    segButtons[i].focus()
+  }
+  const segButtons = KINDS.map((k, i) =>
     h(
       'button',
-      { class: 'follow-seg__btn', attrs: { type: 'button', 'aria-pressed': String(k.key === kind) }, on: { click: () => { kind = k.key; draw() } } },
+      {
+        class: 'follow-seg__btn',
+        attrs: { type: 'button', role: 'radio' },
+        on: {
+          click: () => choose(i),
+          keydown: (e) => {
+            const next = radioKeyIndex(e.key, i, KINDS.length)
+            if (next === null) return
+            e.preventDefault()
+            choose(next)
+          },
+        },
+      },
       h('span', { text: k.label }),
       h('span', { class: 'follow-seg__count', text: `${fmt(lists[k.key].length)}명` }),
     ),
   )
   const search = h('input', {
     class: 'field__input',
-    attrs: { id: 'follow-search', type: 'search', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: '예: mina.k' },
+    attrs: { id: 'follow-search', type: 'search', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: '예: mina.k' },
     on: { input: () => draw() },
   })
   const sort = h(
@@ -79,21 +106,27 @@ export function renderFollow(el: HTMLElement, d: ExportData): void {
     h('option', { text: '날짜순 (최근 먼저)', attrs: { value: 'date' } }),
     h('option', { text: '이름순', attrs: { value: 'name' } }),
   )
-  const count = h('p', { class: 'muted', attrs: { 'aria-live': 'polite' } })
+  const count = h('p', { class: 'muted' })
+  const live = announcer()
   const results = h('div', { class: 'follow-results' })
 
-  function draw(): void {
+  /** announce면 결과 수를 화면 읽기에 전한다. 첫 렌더는 읽지 않는다. */
+  function draw(announce = true): void {
     const k = KINDS.find((x) => x.key === kind)!
-    segButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(KINDS[i].key === kind)))
+    segButtons.forEach((b, i) => {
+      b.setAttribute('aria-checked', String(KINDS[i].key === kind))
+      b.tabIndex = KINDS[i].key === kind ? 0 : -1
+    })
     const all = lists[kind]
     const shown = pickVisible(all, search.value, order, d.names)
     const q = search.value.trim()
     count.textContent = q ? `${k.label} ${fmt(all.length)}명 중 ${fmt(shown.length)}명` : `${k.label} ${fmt(all.length)}명 · 날짜는 ${k.date}`
+    if (announce) live.say(count.textContent)
 
     const head = h(
       'div',
       { class: 'follow-head' },
-      h('h3', { class: 'panel__title', text: k.label }),
+      h('h2', { class: 'panel__title', text: k.label }),
       k.estimate ? estimateBadge(DEACTIVATED) : null,
     )
     const note = k.estimate
@@ -121,15 +154,15 @@ export function renderFollow(el: HTMLElement, d: ExportData): void {
       drawn = Math.min(drawn + PAGE, shown.length)
       const rest = shown.length - drawn
       more.textContent = `${fmt(Math.min(rest, PAGE))}명 더 보기 (남은 ${fmt(rest)}명)`
-      if (rest === 0) more.remove() // .btn의 display가 hidden 속성을 덮으므로 지운다
+      more.hidden = rest === 0
     }
     page()
-    results.replaceChildren(head, note ?? '', ul, ...(drawn < shown.length ? [more] : []))
+    results.replaceChildren(head, note ?? '', ul, more)
   }
 
   el.replaceChildren(
     viewTitle('맞팔 현황'),
-    h('div', { class: 'follow-seg', attrs: { role: 'group', 'aria-label': '목록 고르기' } }, ...segButtons),
+    h('div', { class: 'follow-seg', attrs: { role: 'radiogroup', 'aria-label': '목록 고르기' } }, ...segButtons),
     h(
       'div',
       { class: 'follow-tools' },
@@ -137,8 +170,9 @@ export function renderFollow(el: HTMLElement, d: ExportData): void {
       h('div', { class: 'field' }, h('label', { class: 'field__label', text: '정렬', attrs: { for: 'follow-sort' } }), sort),
     ),
     count,
+    live.el,
     h('p', { class: 'muted follow-names-note', text: NAMES_NOTE }),
     results,
   )
-  draw()
+  draw(false)
 }

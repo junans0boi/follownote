@@ -88,17 +88,35 @@ export function errorBox(title: string, body: string, ...actions: HTMLElement[])
   return h(
     'div',
     { class: 'error', attrs: { role: 'alert' } },
-    h('p', { class: 'error__title', text: title }),
+    h('p', { class: 'error__title', text: title, attrs: { tabindex: '-1' } }), // 오류가 나면 여기로 초점을 옮긴다
     h('p', { class: 'error__body', text: body }),
     actions.length ? h('div', { class: 'error__actions' }, ...actions) : null,
   )
 }
 
-/** 화면 제목. 탭을 바꾸면 이 제목으로 초점을 옮긴다(tabindex=-1). */
-export const viewTitle = (text: string): HTMLHeadingElement => h('h2', { class: 'view-title', text, attrs: { tabindex: '-1' } })
+/** 화면 제목(h1). 탭을 바꾸면 이 제목으로 초점을 옮긴다(tabindex=-1). 패널 제목은 h2, 그 안은 h3. */
+export const viewTitle = (text: string): HTMLHeadingElement => h('h1', { class: 'view-title', text, attrs: { tabindex: '-1' } })
 
 /** 테두리가 있는 면. 목록·안내 묶음을 담는다. */
 export const panel = (...children: Child[]): HTMLElement => h('section', { class: 'panel' }, ...children)
+
+/** 마지막 호출 뒤 ms 동안 다시 불리지 않으면 한 번 실행한다. */
+export function debounce<A extends unknown[]>(fn: (...args: A) => void, ms: number): (...args: A) => void {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  return (...args) => {
+    clearTimeout(timer)
+    timer = setTimeout(() => fn(...args), ms)
+  }
+}
+
+/**
+ * 검색 결과 수 같은 알림을 화면 읽기 프로그램에만 전한다(sr-only, role=status).
+ * 처음에는 비어 있어 첫 렌더는 읽지 않고, say()는 입력이 300ms 멈춘 뒤 마지막 것만 읽는다. 보이는 글은 호출하는 쪽이 따로 둔다.
+ */
+export function announcer(): { el: HTMLElement; say: (text: string) => void } {
+  const el = h('p', { class: 'sr-only', attrs: { role: 'status' } })
+  return { el, say: debounce((text: string) => { el.textContent = text }, 300) }
+}
 
 /** DM이 없는 내보내기(threads === null)에서 DM 관련 탭이 보여줄 빈 상태. 메시지까지 포함해 다시 받는 법을 안내한다. */
 export function noDmData(): HTMLElement {
@@ -114,3 +132,4 @@ export function noDmData(): HTMLElement {
     ),
   )
 }
+

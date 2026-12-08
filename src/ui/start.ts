@@ -2,11 +2,11 @@ import { button, h, panel } from './components'
 import { previousPicker } from './views/compare'
 
 export interface StartScreen {
-  /** 분석 중 표시(진행 막대)를 켜고 끈다. 켜져 있으면 파일 선택을 막는다. */
+  /** 분석 중 표시(진행 막대)를 켜고 끈다. 켜져 있으면 파일 선택을 막는다(초점을 잃지 않게 aria-disabled로). */
   setBusy(busy: boolean): void
   /** 읽은 바이트 비율(0~1)로 진행 막대를 채운다. 1이면 "분석하는 중"으로 바뀐다. */
   setProgress(ratio: number): void
-  /** 드롭존 아래 오류 안내 자리. errorBox(...)를 넣고, null이면 비운다. */
+  /** 드롭존 아래 오류 안내 자리. errorBox(...)를 넣으면 오류 제목으로 초점을 옮기고, null이면 비운다. */
   setError(el: HTMLElement | null): void
 }
 
@@ -16,12 +16,14 @@ export interface StartScreen {
  */
 export function mountStart(root: HTMLElement, onFiles: (current: File[], previous?: File[]) => void): StartScreen {
   const input = h('input', { class: 'sr-only', attrs: { type: 'file', accept: '.zip,.json,application/zip,application/json', multiple: '', tabindex: '-1', 'aria-hidden': 'true' } })
-  const pick = button('ZIP 파일 선택', () => input.click(), 'primary')
+  let busy = false
+  const pick = button('ZIP 파일 선택', () => { if (!busy) input.click() }, 'primary')
   const status = h('p', { class: 'dropzone__status', attrs: { role: 'status' } })
   const bar = h('progress', { class: 'dropzone__progress', attrs: { max: '1', value: '0', 'aria-label': '파일 읽기 진행률', hidden: '' } })
   const errorSlot = h('div', { class: 'start__error' })
-  let busy = false
   const previous = previousPicker()
+  // 비교 작업자가 더하는 setDisabled. 아직 없으면 건너뛴다
+  const previousControl = previous as { setDisabled?: (on: boolean) => void }
 
   const take = (files: FileList | null | undefined) => {
     if (busy || !files || files.length === 0) return
@@ -49,7 +51,9 @@ export function mountStart(root: HTMLElement, onFiles: (current: File[], previou
         },
       },
     },
-    h('p', { class: 'dropzone__title', text: '내보내기 ZIP을 여기에 끌어다 놓으세요' }),
+    // 터치 기기(pointer: coarse)에서는 CSS가 끌어다 놓기 문구 대신 고르기 문구를 보인다
+    h('p', { class: 'dropzone__title dropzone__title--drag', text: '내보내기 ZIP을 여기에 끌어다 놓으세요' }),
+    h('p', { class: 'dropzone__title dropzone__title--pick', text: '내보내기 ZIP 파일을 고르세요' }),
     h('p', { class: 'dropzone__hint', text: '또는' }),
     pick,
     input,
@@ -61,7 +65,7 @@ export function mountStart(root: HTMLElement, onFiles: (current: File[], previou
     h(
       'div',
       { class: 'start' },
-      h('h1', { class: 'start__title', text: '내 팔로워와 팔로잉을 이 기기에서 확인하세요' }),
+      h('h1', { class: 'start__title', text: '내 팔로워와 팔로잉을 이 기기에서 확인하세요', attrs: { tabindex: '-1' } }),
       h('p', { class: 'privacy' }, h('span', { class: 'privacy__dot', attrs: { 'aria-hidden': 'true' } }), '데이터는 이 기기 밖으로 나가지 않습니다'),
       drop,
       errorSlot,
@@ -83,7 +87,8 @@ export function mountStart(root: HTMLElement, onFiles: (current: File[], previou
   return {
     setBusy(on) {
       busy = on
-      pick.disabled = on
+      pick.setAttribute('aria-disabled', String(on))
+      previousControl.setDisabled?.(on)
       drop.classList.toggle('dropzone--busy', on)
       status.textContent = on ? '파일을 읽는 중이에요' : ''
       bar.hidden = !on
@@ -96,6 +101,7 @@ export function mountStart(root: HTMLElement, onFiles: (current: File[], previou
     },
     setError(el) {
       errorSlot.replaceChildren(...(el ? [el] : []))
+      el?.querySelector<HTMLElement>('.error__title')?.focus()
     },
   }
 }

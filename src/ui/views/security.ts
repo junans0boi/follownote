@@ -103,21 +103,21 @@ export function renderSecurity(el: HTMLElement, d: ExportData): void {
 }
 
 function section(title: string, ...children: (Node | null)[]): HTMLElement {
-  return panel(h('h3', { class: 'panel__title', text: title }), ...children)
+  return panel(h('h2', { class: 'panel__title', text: title }), ...children)
 }
 
-/** 처음 SHOWN개만 보이고, 버튼을 누르면 전부 보인다. 펼친 뒤에는 목록으로 초점을 옮긴다. */
+/** 처음 SHOWN개만 보이고, 버튼을 누르면 나머지를 뒤에 붙인 뒤 새로 붙은 첫 항목으로 초점을 옮긴다. */
 function moreList<T>(items: T[], row: (item: T) => Node, label: string, empty: HTMLElement): HTMLElement {
-  const wrap = h('div', { class: 'sec-more' })
-  const show = (all: boolean) => {
-    const shown = list(all ? items : items.slice(0, SHOWN), row, { label, empty })
-    shown.setAttribute('tabindex', '-1')
-    wrap.replaceChildren(shown)
-    if (!all && items.length > SHOWN) wrap.append(button(`전체 ${items.length}건 보기`, () => show(true)))
-    if (all) shown.focus()
-  }
-  show(false)
-  return wrap
+  const shown = list(items.slice(0, SHOWN), row, { label, empty })
+  if (items.length <= SHOWN) return shown
+  const more = button(`전체 ${items.length}건 보기`, () => {
+    const rest = items.slice(SHOWN).map((it) => h('li', { class: 'list__row' }, row(it)))
+    rest[0].tabIndex = -1
+    shown.append(...rest)
+    more.hidden = true
+    rest[0].focus()
+  })
+  return h('div', { class: 'sec-more' }, shown, more)
 }
 
 /** 요일 × 시간대 로그인 횟수 표. 숫자 그대로 읽히는 표라 그림 설명이 따로 필요 없다. */
@@ -126,7 +126,8 @@ function hourTable(hours: number[][]): HTMLElement {
   if (max === 0) return emptyState('로그인 기록이 없어요')
   return h(
     'div',
-    { class: 'sec-table-wrap' },
+    // 좁은 화면에서 표 안에서만 가로로 넘긴다. 키보드로도 넘길 수 있게 초점을 받는다
+    { class: 'sec-table-wrap', attrs: { tabindex: '0', role: 'region', 'aria-label': '요일별·시간대별 로그인 횟수 표' } },
     h(
       'table',
       { class: 'sec-table' },
@@ -136,7 +137,7 @@ function hourTable(hours: number[][]): HTMLElement {
         'tbody',
         {},
         ...hours.map((row, i) =>
-          h('tr', {}, h('th', { text: WEEKDAYS[i], attrs: { scope: 'row' } }), ...row.map((n) => h('td', { class: n === max ? 'sec-table__max' : '', text: String(n) }))),
+          h('tr', {}, h('th', { text: WEEKDAYS[i], attrs: { scope: 'row' } }), ...row.map((n) => (n === max ? h('td', { class: 'sec-table__max' }, String(n), h('span', { class: 'sr-only', text: ' (가장 많음)' })) : h('td', { text: String(n) })))),
         ),
       ),
     ),

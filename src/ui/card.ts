@@ -124,7 +124,7 @@ function openCardDialog(d: ExportData, trigger: HTMLElement): void {
       save.hidden = true
       return
     }
-    save.disabled = true
+    save.setAttribute('aria-disabled', 'true') // disabled는 초점을 빼앗아 대화상자 밖으로 떨어뜨린다
     drawCard(canvas, c)
     const next = await toPng(canvas)
     if (!next) {
@@ -136,20 +136,21 @@ function openCardDialog(d: ExportData, trigger: HTMLElement): void {
     url = URL.createObjectURL(blob)
     img.src = url
     img.alt = cardAlt(c)
-    save.disabled = false
+    save.setAttribute('aria-disabled', 'false')
   }
 
   async function onSave(): Promise<void> {
-    if (!blob) return
+    if (!blob || save.getAttribute('aria-disabled') === 'true') return
     const r = await savePng(blob, url)
     status.textContent = r === 'shared' ? '공유했어요.' : r === 'downloaded' ? `${FILE_NAME} 파일을 내려받았어요.` : ''
   }
 
   body.replaceChildren(img, ...(option ? [option, warning] : []))
+  const title = h('h2', { class: 'card-dialog__title', text: '결과 카드', attrs: { id: 'card-dialog-title', tabindex: '-1' } })
   const dialog = h(
     'dialog',
     { class: 'card-dialog', attrs: { 'aria-labelledby': 'card-dialog-title' } },
-    h('h2', { class: 'card-dialog__title', text: '결과 카드', attrs: { id: 'card-dialog-title' } }),
+    title,
     h('p', { class: 'muted', text: '숫자만 담은 이미지예요. 다른 사람 아이디와 이름은 기본으로 넣지 않아요.' }),
     body,
     status,
@@ -163,5 +164,6 @@ function openCardDialog(d: ExportData, trigger: HTMLElement): void {
   })
   document.body.append(dialog)
   dialog.showModal() // 모달: 바깥은 inert라 초점이 안에 갇힌다
+  title.focus() // 첫 초점은 제목. 저장 버튼은 그리는 동안 막혀 있다
   void render()
 }
