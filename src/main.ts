@@ -1,8 +1,10 @@
 import './ui/style.css'
-import { readInputs } from './input/readZip'
+import { classifyInput } from './input/classify'
+import { CorruptZipError, MixedAccountsError, readInputs } from './input/readZip'
 import { parseExport } from './parse/export'
 import type { ExportData } from './parse/types'
-import { button, errorBox } from './ui/components'
+import { button } from './ui/components'
+import { inputErrorBox } from './ui/inputError'
 import { mountShell, tabFromHash, type Tab } from './ui/shell'
 import { mountStart, type StartScreen } from './ui/start'
 import { renderSummary } from './ui/views'
@@ -32,20 +34,21 @@ function showStart(): void {
 async function analyze(files: File[]): Promise<void> {
   start.setBusy(true)
   start.setError(null)
+  let names: string[] = []
   try {
-    const { json } = await readInputs(files)
-    const d = parseExport(json)
-    if (d.followers === null && d.following === null && !d.me.username) {
-      start.setError(errorBox('팔로워·팔로잉 정보를 찾지 못했어요', '형식을 JSON으로 골라 받은 내보내기 ZIP을, 압축을 풀지 않은 채로 올려 주세요.'))
-      return
-    }
+    const bundle = await readInputs(files, (read, total) => start.setProgress(total ? read / total : 1))
+    names = bundle.names
+    const kind = classifyInput(names)
+    if (kind !== 'instagram-json') return start.setError(inputErrorBox(kind, names))
+    const d = parseExport(bundle.json)
+    if (d.followers === null && d.following === null && !d.me.username) return start.setError(inputErrorBox('no-follow-data', names))
     data = d
     shell.setAction(button('다른 파일 열기', showStart, 'quiet'))
     history.replaceState(null, '', '#summary')
     route()
-  } catch {
-    // shortcut: 오류 종류를 나누지 않는다. 원인별 안내와 "오류 정보 복사"는 #14.
-    start.setError(errorBox('파일을 읽지 못했어요', '내려받는 중에 파일이 손상됐을 수 있어요. 다른 브라우저로 다시 내려받은 뒤 올려 주세요.'))
+  } catch (e) {
+    const kind = e instanceof MixedAccountsError ? 'mixed-accounts' : e instanceof CorruptZipError ? 'corrupt-zip' : 'read-failed'
+    start.setError(inputErrorBox(kind, names))
   } finally {
     start.setBusy(false)
   }

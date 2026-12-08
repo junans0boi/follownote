@@ -1,8 +1,10 @@
 import { button, h, panel } from './components'
 
 export interface StartScreen {
-  /** 분석 중 표시를 켜고 끈다. 켜져 있으면 파일 선택을 막는다. (진행 막대는 #14) */
+  /** 분석 중 표시(진행 막대)를 켜고 끈다. 켜져 있으면 파일 선택을 막는다. */
   setBusy(busy: boolean): void
+  /** 읽은 바이트 비율(0~1)로 진행 막대를 채운다. 1이면 "분석하는 중"으로 바뀐다. */
+  setProgress(ratio: number): void
   /** 드롭존 아래 오류 안내 자리. errorBox(...)를 넣고, null이면 비운다. */
   setError(el: HTMLElement | null): void
 }
@@ -12,9 +14,10 @@ export interface StartScreen {
  * previous는 "이전 ZIP으로 비교"(#19)를 위해 자리만 둔다.
  */
 export function mountStart(root: HTMLElement, onFiles: (current: File[], previous?: File[]) => void): StartScreen {
-  const input = h('input', { class: 'sr-only', attrs: { type: 'file', accept: '.zip,application/zip', multiple: '', tabindex: '-1', 'aria-hidden': 'true' } })
+  const input = h('input', { class: 'sr-only', attrs: { type: 'file', accept: '.zip,.json,application/zip,application/json', multiple: '', tabindex: '-1', 'aria-hidden': 'true' } })
   const pick = button('ZIP 파일 선택', () => input.click(), 'primary')
   const status = h('p', { class: 'dropzone__status', attrs: { role: 'status' } })
+  const bar = h('progress', { class: 'dropzone__progress', attrs: { max: '1', value: '0', 'aria-label': '파일 읽기 진행률', hidden: '' } })
   const errorSlot = h('div', { class: 'start__error' })
   let busy = false
 
@@ -49,6 +52,7 @@ export function mountStart(root: HTMLElement, onFiles: (current: File[], previou
     pick,
     input,
     status,
+    bar,
   )
 
   root.replaceChildren(
@@ -78,7 +82,14 @@ export function mountStart(root: HTMLElement, onFiles: (current: File[], previou
       busy = on
       pick.disabled = on
       drop.classList.toggle('dropzone--busy', on)
-      status.textContent = on ? '분석하는 중이에요…' : ''
+      status.textContent = on ? '파일을 읽는 중이에요' : ''
+      bar.hidden = !on
+      bar.value = 0
+    },
+    setProgress(ratio) {
+      bar.value = ratio
+      const text = ratio >= 1 ? '분석하는 중이에요' : '파일을 읽는 중이에요'
+      if (status.textContent !== text) status.textContent = text // 같은 문구를 다시 넣어 화면 읽기가 반복하지 않게
     },
     setError(el) {
       errorSlot.replaceChildren(...(el ? [el] : []))
