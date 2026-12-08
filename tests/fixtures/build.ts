@@ -18,6 +18,12 @@ export const PATHS = {
   threadsFollowers: 'your_instagram_activity/threads/followers.json',
   threadsFollowing: 'your_instagram_activity/threads/following.json',
   threadsPersonal: 'your_instagram_activity/threads/personal_information.json',
+  login: 'security_and_login_information/login_and_profile_creation/login_activity.json',
+  logout: 'security_and_login_information/login_and_profile_creation/logout_activity.json',
+  profileActivity: 'security_and_login_information/login_and_profile_creation/profile_activity.json',
+  statusChanges: 'security_and_login_information/login_and_profile_creation/profile_status_changes.json',
+  privacyChanges: 'security_and_login_information/login_and_profile_creation/profile_privacy_changes.json',
+  profileChanges: 'personal_information/personal_information/profile_changes.json',
   message: (box: string, folder: string, n: number) => `your_instagram_activity/messages/${box}/${folder}/message_${n}.json`,
 }
 
@@ -44,6 +50,78 @@ export interface ExportOpts {
   threadsApp?: boolean
   /** DM 대화. 없으면 messages 폴더가 없는 내보내기다. */
   dms?: DmThreadOpt[]
+  /** 로그인·로그아웃 기록 (ts: 초). 없으면 파일을 넣지 않는다 */
+  logins?: { kind?: 'login' | 'logout'; ts: number; ip: string; ua: string }[]
+  /** 계정 비활성화(inactivate)·재활성화(reactivate) */
+  statusChanges?: { ts: number; type: string }[]
+  /** 공개·비공개 전환. title은 내보내기 문구 그대로 */
+  privacyChanges?: { ts: number; title: string }[]
+  /** profile_changes.json. field는 내보내기 값 그대로(Username, Profile Name…) */
+  profileChanges?: { ts: number; field: string; from: string; to: string }[]
+  /** profile_activity.json 한 줄. type은 유형 값, detail은 상세 정보(라벨 → 값) */
+  profileActivity?: { ts: number; type: string; detail?: Record<string, string> }[]
+  /** 보안 파일의 키·라벨 언어. 실데이터(한국어 내보내기)는 login·status·profile_changes 키가 영어였다 */
+  securityLang?: 'ko' | 'en'
+}
+
+// 보안 파일 키. 'en'은 실데이터에서 확인한 키, 'ko'는 현지화됐을 때를 가정한 키다(profile_activity는 반대로 'ko'가 확인한 값).
+const SECURITY_KEYS = {
+  en: { ip: 'IP Address', time: 'Time', ua: 'User Agent', activation: 'Activation Type', changed: 'Changed', prev: 'Previous value', next: 'New value', date: 'Change date', type: 'Type', detail: 'Details', lastLogin: 'Last login' },
+  ko: { ip: 'IP 주소', time: '시간', ua: '사용자 에이전트', activation: '활성화 유형', changed: '변경된 항목', prev: '이전 값', next: '새 값', date: '변경 날짜', type: '유형', detail: '상세 정보', lastLogin: '마지막 로그인' },
+}
+const mapValue = (value: string, timestamp = 0) => ({ href: '', value, timestamp })
+
+/** makeExport의 보안 옵션을 파일로 만든다. */
+function addSecurity(m: Map<string, unknown>, o: ExportOpts): void {
+  const k = SECURITY_KEYS[o.securityLang ?? 'en']
+  if (o.logins) {
+    const rows = (kind: 'login' | 'logout') =>
+      o.logins!.filter((l) => (l.kind ?? 'login') === kind).map((l) => ({
+        title: new Date(l.ts * 1000).toISOString(),
+        media_map_data: {},
+        string_map_data: {
+          'Cookie Name': mapValue('fixturecookie'),
+          [k.ip]: mapValue(l.ip),
+          Port: mapValue('0'),
+          'Language Code': mapValue('ko'),
+          [k.time]: mapValue('', l.ts),
+          [k.ua]: mapValue(l.ua),
+        },
+      }))
+    m.set(PATHS.login, { account_history_login_history: rows('login') })
+    m.set(PATHS.logout, { account_history_logout_history: rows('logout') })
+  }
+  if (o.statusChanges)
+    m.set(PATHS.statusChanges, {
+      account_history_account_active_status_changes: o.statusChanges.map((s) => ({
+        string_map_data: { [k.time]: { timestamp: s.ts }, [k.activation]: { value: s.type } },
+      })),
+    })
+  if (o.privacyChanges)
+    m.set(PATHS.privacyChanges, {
+      account_history_account_privacy_history: o.privacyChanges.map((p) => ({ title: p.title, string_list_data: [{ timestamp: p.ts }] })),
+    })
+  if (o.profileChanges)
+    m.set(PATHS.profileChanges, {
+      profile_profile_change: o.profileChanges.map((c) => ({
+        title: 'Profile change',
+        media_map_data: {},
+        string_map_data: { [k.changed]: mapValue(c.field), [k.prev]: mapValue(c.from), [k.next]: mapValue(c.to), [k.date]: mapValue('', c.ts) },
+      })),
+    })
+  if (o.profileActivity)
+    m.set(
+      PATHS.profileActivity,
+      o.profileActivity.map((a) => ({
+        timestamp: a.ts,
+        media: [],
+        label_values: [
+          { label: k.lastLogin, timestamp_value: a.ts },
+          { label: k.type, value: a.type },
+          { label: k.detail, dict: Object.entries(a.detail ?? {}).map(([label, value]) => ({ label, value })) },
+        ],
+      })),
+    )
 }
 
 const DAY = 86_400
@@ -117,6 +195,7 @@ export function makeExport(opts: ExportOpts = {}): Map<string, unknown> {
       })
     })
   }
+  addSecurity(m, opts)
   return m
 }
 

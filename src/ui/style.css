@@ -628,3 +628,59 @@ a {
   font-weight: var(--weight-medium);
   margin-right: var(--space-2);
 }
+
+/* ---------- 보안 탭 (#17) ---------- */
+
+.sec-row {
+  display: grid;
+  gap: var(--space-1);
+}
+.sec-row__main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* 드문 기기·IP: "추정" 색을 줄 머리 막대로만 쓴다 */
+.sec-row--rare {
+  border-left: 3px solid var(--color-estimate-text);
+  padding-left: var(--space-3);
+}
+.sec-mark {
+  color: var(--color-estimate-text); /* 면 위 7.0:1 */
+  font-size: var(--text-secondary);
+  font-weight: var(--weight-semibold);
+}
+.sec-more {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+.sec-more > .list {
+  justify-self: stretch;
+}
+.sec-table-wrap {
+  overflow-x: auto; /* 아주 좁은 화면에서도 페이지 전체가 넘치지 않게 표 안에서만 넘긴다 */
+}
+.sec-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.sec-table th,
+.sec-table td {
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  text-align: right;
+}
+.sec-table th:first-child {
+  text-align: left;
+}
+.sec-table thead th {
+  color: var(--color-muted);
+  font-weight: var(--weight-medium);
+}
+.sec-table__max {
+  font-weight: var(--weight-semibold);
+}

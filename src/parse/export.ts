@@ -1,5 +1,6 @@
 import type { ExportData, FollowEntry } from './types'
 import type { Message, Thread } from './types'
+import type { ActivityRow, LoginEvent } from './types'
 
 /**
  * 파일 하나를 맡는 파서.
@@ -31,6 +32,50 @@ export const PARSERS: FileParser[] = [
       const m = obj(arr(v)[0]).string_map_data
       d.me = { username: str(obj(obj(m).Username).value), name: str(obj(obj(m).Name).value) }
     },
+  },
+  // 보안 (#17). 키가 내보내기 언어로 현지화될 수 있어 한국어·영어 키를 모두 본다. 한국어 내보내기 실데이터는 영어 키였고, 한국어 키는 가정이다.
+  {
+    file: /^login_activity\.json$/,
+    key: 'account_history_login_history',
+    apply: (d, v) => (d.logins ??= []).push(...loginEvents(v, 'login')),
+  },
+  {
+    file: /^logout_activity\.json$/,
+    key: 'account_history_logout_history',
+    apply: (d, v) => (d.logins ??= []).push(...loginEvents(v, 'logout')),
+  },
+  {
+    file: /^profile_status_changes\.json$/,
+    key: 'account_history_account_active_status_changes',
+    apply: (d, v) =>
+      (d.status ??= []).push(
+        ...arr(v).map((x) => {
+          const m = obj(obj(x).string_map_data)
+          return { ts: num(pick(m, K.time).timestamp), type: str(pick(m, K.activation).value) } // inactivate | reactivate
+        }),
+      ),
+  },
+  {
+    file: /^profile_privacy_changes\.json$/,
+    key: 'account_history_account_privacy_history',
+    apply: (d, v) =>
+      (d.privacy ??= []).push(...arr(v).map((x) => ({ ts: num(obj(arr(obj(x).string_list_data)[0]).timestamp), title: str(obj(x).title) }))),
+  },
+  {
+    file: /^profile_changes\.json$/,
+    key: 'profile_profile_change',
+    apply: (d, v) =>
+      (d.profileChanges ??= []).push(
+        ...arr(v).map((x) => {
+          const m = obj(obj(x).string_map_data)
+          const val = (keys: string[]) => str(pick(m, keys).value)
+          return { ts: num(pick(m, K.changeDate).timestamp), field: val(K.changed), from: val(K.previous), to: val(K.next) }
+        }),
+      ),
+  },
+  {
+    file: /^profile_activity\.json$/,
+    apply: (d, v) => (d.activity ??= []).push(...arr(v).map(activityRow)),
   },
 ]
 
@@ -65,6 +110,7 @@ export function parseExport(json: Map<string, unknown>): ExportData {
   if (d.threads) d.me.name = dmSelf(d.threads, d.me)
   const times = [...(d.followers ?? []), ...(d.following ?? [])].map((f) => f.since * 1000)
   for (const t of d.threads ?? []) for (const m of t.messages) times.push(m.ts)
+  times.push(...[...(d.logins ?? []), ...(d.status ?? []), ...(d.privacy ?? []), ...(d.profileChanges ?? []), ...(d.activity ?? [])].map((e) => e.ts * 1000))
   d.exportedAt = times.reduce((a, b) => Math.max(a, b), 0)
   return d
 }
@@ -139,4 +185,44 @@ function dmSelf(threads: Thread[], me: ExportData['me']): string {
   let most = 0
   for (const [n, c] of seen) if (c > most && !VANISHED_NAMES.includes(n)) [best, most] = [n, c]
   return best
+}
+
+// ---------- 보안 (#17) ----------
+
+const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
+
+// string_map_data 키 후보: [영어(실데이터 확인), 한국어(가정)]
+const K = {
+  ip: ['IP Address', 'IP 주소'],
+  time: ['Time', '시간'],
+  ua: ['User Agent', '사용자 에이전트'],
+  activation: ['Activation Type', '활성화 유형'],
+  changed: ['Changed', '변경된 항목'],
+  previous: ['Previous value', '이전 값'],
+  next: ['New value', '새 값'],
+  changeDate: ['Change date', '변경 날짜'],
+}
+/** 후보 키 중 처음 있는 것의 값({value, timestamp}). */
+const pick = (m: Obj, keys: string[]): Obj => obj(m[keys.find((k) => k in m) ?? ''])
+
+function loginEvents(list: unknown, kind: LoginEvent['kind']): LoginEvent[] {
+  return arr(list).map((x) => {
+    const m = obj(obj(x).string_map_data)
+    return { kind, ts: num(pick(m, K.time).timestamp), ip: str(pick(m, K.ip).value), userAgent: str(pick(m, K.ua).value) }
+  })
+}
+
+/**
+ * profile_activity 한 줄. 라벨은 현지화된 그대로 키로 쓴다.
+ * 상세 정보처럼 dict로 든 값은 "바깥 라벨 · 안쪽 라벨" 키로 펼친다(바깥 "유형"과 안쪽 "유형"이 겹치기 때문).
+ */
+function activityRow(x: unknown): ActivityRow {
+  const e = obj(x)
+  const fields: Record<string, string> = {}
+  for (const lv of arr(e.label_values).map(obj)) {
+    const label = str(lv.label)
+    if (Array.isArray(lv.dict)) for (const sub of lv.dict.map(obj)) fields[`${label} · ${str(sub.label)}`] = str(sub.value)
+    else fields[label] = 'value' in lv ? str(lv.value) : lv.timestamp_value ? new Date(num(lv.timestamp_value) * 1000).toISOString() : ''
+  }
+  return { ts: num(e.timestamp), fields }
 }
