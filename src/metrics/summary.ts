@@ -1,5 +1,5 @@
 // 요약 탭 지표 (#18). 다른 탭의 지표 함수를 그대로 써서 숫자만 센다.
-import type { ExportData } from '../parse/types'
+import type { ExportData, FollowEntry } from '../parse/types'
 import { dmStats } from './dm'
 import { followStatus } from './follow'
 import { securityReport } from './security'
@@ -54,4 +54,13 @@ export function shortcutCounts(d: ExportData): { notFollowingBack: number | null
     drifted: d.threads && dmStats(d.threads, d.me.name, d.exportedAt).filter((p) => p.drifted).length,
     rareDevices: securityReport(d)?.devices.filter((g) => g.rare).length ?? null,
   }
+}
+
+export interface FollowCounts { followers: number; following: number; mutual: number; notFollowingBack: number; fans: number }
+
+/** 요약 머리의 팔로우 숫자. 이번 내보내기와 지난 기록(스냅샷)에 같이 써서 변화를 낸다. 둘 중 하나라도 없으면 null. */
+export function followCounts(followers: FollowEntry[] | null, following: FollowEntry[] | null): FollowCounts | null {
+  if (!followers || !following) return null
+  const s = followStatus(followers, following)
+  return { followers: followers.length, following: following.length, mutual: s.mutual.length, notFollowingBack: s.notFollowingBack.length, fans: s.fans.length }
 }

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { dataRanges, looksShortPeriod, shortcutCounts } from '../src/metrics/summary'
+import { dataRanges, followCounts, looksShortPeriod, shortcutCounts } from '../src/metrics/summary'
 import { parseExport } from '../src/parse/export'
 import { readJsonEntries } from '../src/input/readZip'
 import { asFile, makeExport, makeExportZip, type ExportOpts } from './fixtures/build'
@@ -110,4 +110,13 @@ test('바로 가기 수: 맞팔 아님, 사라진 사람, 멀어진 사람, 드�
 test('바로 가기 수: 파일이 없는 항목은 null', () => {
   const d = parseExport(makeExport({ omit: ['following'] }))
   expect(shortcutCounts(d)).toEqual({ notFollowingBack: null, vanished: null, drifted: null, rareDevices: null })
+})
+
+// ---------- 요약 머리 숫자와 지난 기록 대비 변화 ----------
+
+test('팔로우 숫자: 맞팔 아님·나만 받음·서로 팔로우를 센다. 파일이 없으면 null', () => {
+  const f = (...xs: string[]) => xs.map((username) => ({ username, since: 0 }))
+  expect(followCounts(f('a', 'b', 'c'), f('b', 'c', 'd', 'e'))).toEqual({ followers: 3, following: 4, mutual: 2, notFollowingBack: 2, fans: 1 })
+  expect(followCounts(null, f('a'))).toBeNull()
+  expect(followCounts(f('a'), null)).toBeNull()
 })

@@ -76,11 +76,13 @@ export function mountShell(root: HTMLElement): Shell {
         ),
       )
       nav.hidden = false
+      document.body.dataset.tab = current // 요약 탭만 머리글을 파랗게 칠한다(style.css)
       markOverflow()
       document.title = `${TAB_LABELS[current]} · 팔로우노트`
     },
     hideTabs() {
       nav.hidden = true
+      delete document.body.dataset.tab
       document.title = '팔로우노트'
     },
     setAction(el) {

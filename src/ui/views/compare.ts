@@ -127,6 +127,13 @@ export function formerPartners(): Map<string, string> {
   return out
 }
 
+/** 요약 탭이 "지난번보다" 변화를 낼 기준 기록. 비교 탭과 같은 우선순위로 고르고, 비교할 수 없으면 null. */
+export function compareBase(): Snapshot | null {
+  if (!state) return null
+  const c = compareWith(state.cur, [state.zip, state.file, state.saved])
+  return c.kind === 'diff' ? c.base.snapshot : null
+}
+
 /** "분석할 때마다 기록 저장" 체크박스. 시작 화면과 비교 화면에서 같은 설정(localStorage)을 바꾼다. */
 export function saveToggle(): HTMLElement {
   const box = h('input', { attrs: { type: 'checkbox' }, on: { change: () => setSavingEnabled(box.checked) } })
