@@ -1,132 +1,160 @@
 <p align="center">
-  <img src="docs/readme/banner.svg" alt="FollowNote for Instagram: 0 network requests" width="100%">
+  <img src="docs/readme/banner.svg" alt="FollowNote" width="100%">
 </p>
 
 <p align="center">
-  <b>English</b> · <a href="README.ko.md">한국어</a>
+  <i>Who unfollowed you? Your own data export already knows.</i><br>
+  <sub>FollowNote for Instagram · runs in your browser · sends nothing anywhere</sub>
 </p>
 
 <p align="center">
   <img alt="network requests: 0" src="https://img.shields.io/badge/network_requests-0-1f9d55?style=flat-square">
-  <img alt="servers: none" src="https://img.shields.io/badge/servers-none-101828?style=flat-square">
-  <img alt="frameworks: also none" src="https://img.shields.io/badge/frameworks-also_none-cfe0ff?style=flat-square">
-  <img alt="runtime deps: 1" src="https://img.shields.io/badge/runtime_deps-1-ffec8a?style=flat-square">
-  <img alt="tests: 142 passing" src="https://img.shields.io/badge/tests-142_passing-c6eed8?style=flat-square">
+  <img alt="runtime dependencies: 1" src="https://img.shields.io/badge/runtime_deps-1-101828?style=flat-square">
 </p>
-
----
-
-```console
-$ whoami
-someone who wants to know who unfollowed them
-
-$ give-password-to-random-app.sh
-nope.
-
-$ open follownote
-> drop export.zip
-> reading 155 MB in your browser .......... done
-> network requests sent: 0
-> not following you back: 57   (some may be deactivated: estimate)
-```
-
-**FollowNote** reads the official data export that Instagram already lets you download, and
-does all the math **inside your browser tab**. No login, no password, no server, no
-"we value your privacy" banner followed by eleven trackers. The ZIP goes in, numbers come out,
-and the bytes never leave your device.
-
-It also refuses to lie. If something can't be known from the export, the app says
-**"not available"** instead of selling you a "see who viewed your profile" button.
-If something is a guess, it wears an **estimate** badge.
-
-> [!NOTE]
-> Not affiliated with, endorsed by, or connected to Meta or Instagram.
-> "Instagram" is used here only to describe what kind of file this reads.
-
-## Screenshots
 
 <p align="center">
-  <img src="docs/readme/start.jpg" width="260" alt="Start screen: pick your export ZIP">
-  &nbsp;
-  <img src="docs/readme/summary.jpg" width="260" alt="Summary: 57 people not following back, follower and following tiles">
-  &nbsp;
-  <img src="docs/readme/card.jpg" width="260" alt="Shareable result card with numbers only">
+  <a href="#why">Why</a> •
+  <a href="#what-you-get">What you get</a> •
+  <a href="#what-it-wont-tell-you">What it won't tell you</a> •
+  <a href="#how-it-works">How it works</a> •
+  <a href="#getting-your-data">Getting your data</a> •
+  <a href="#faq">FAQ</a><br>
+  [English]
+  [<a href="README.ko.md">한국어</a>]
 </p>
 
-<p align="center"><sub>All screenshots use made-up fixture data. <code>@sleepy.coder</code> is not a real account (probably).</sub></p>
+## Why
 
-## What it can tell you
+Every "who unfollowed me" app wants one of two things: your password, or permission to
+scrape your profile. Some want money on top of that, usually for a "see who viewed your
+profile" feature that cannot exist, because Instagram doesn't record it anywhere you can get to.
 
-Honesty legend: ✅ straight from the export · 🔎 combined, so it's an **estimate** · ❌ not in the data, so **not available**
+Meanwhile Instagram will happily hand you a ZIP of your own account data if you ask. Followers,
+following, DMs, login history, all of it. It's just a pile of JSON nobody wants to read.
 
-| Tab | What you get | |
-|---|---|---|
-| **Summary** | People not following you back, with the change since last time. Follower / following / mutual tiles. Instagram's own 90-day numbers (profile visits, unfollows) when the export includes them. Date range per data type, so you know if you picked "Last year" instead of "All time" (everybody does). | ✅ |
-| **Follow** | Not following back, fans (they follow you, you don't), mutuals. Search and sort. | ✅ 🔎 |
-| **Vanished** | 1:1 DMs whose partner turned into "Instagram 사용자" (Instagram User). Blocked you, or deleted / deactivated: the export can't tell which. | 🔎 |
-| **DM** | Who you talk to most, monthly graph, who drifted away (50+ messages, then 90 days of silence). Group chats and notes-to-self are left out. | ✅ 🔎 |
-| **Security** | Login / logout records grouped by device, devices seen on only one day, time-of-day table, account change history. IPs are not geolocated (that would need a network request, see above). | ✅ 🔎 |
-| **Compare** | Drop an older export or a saved record file: new followers, unfollowers, people gone from both lists, newly vanished DMs. | ✅ 🔎 |
-| **Result card** | A 1080×1920 PNG with numbers only (follow-back rate, DM total, most active hour). No usernames unless you tick a box, and then it warns you. | ✅ |
+So FollowNote reads it for you. You drop the ZIP into a browser tab, the tab does the math,
+and that's the whole trip. No account, no upload, no server to upload to. Close the tab and
+it's gone.
 
-### What it can't tell you (and neither can anyone else)
+It also won't pretend. If the export can't answer a question, the app says so. If an answer
+is a guess, it gets a yellow **estimate** badge. I'd rather show you a badge than a confident lie.
 
-| Question | Answer |
+## What you get
+
+<img src="docs/readme/summary-en.jpg" align="right" width="240" alt="Summary tab: 57 people not following back, with follower and following tiles">
+
+**Summary.** The number you came for: people you follow who don't follow you back, and how
+that changed since last time. Below it, followers / following / mutuals, plus Instagram's
+own 90-day numbers (profile visits, unfollows) if your export has them.
+
+It also shows the date range of each data type, because it's very easy to pick "Last year"
+instead of "All time" in the export dialog and then wonder where half your followers went.
+
+**Follow.** Not following back, fans (they follow you, you don't), mutuals. Searchable, sortable.
+
+**Vanished.** DM threads where the other person's name got replaced with Instagram's generic
+placeholder. That happens when they block you *or* delete/deactivate their account, and the
+export doesn't say which. So: estimate.
+
+**DM.** Who you actually talk to, a monthly chart per person, and who drifted away
+(50+ messages, then 90 days of nothing). Group chats and notes-to-self are skipped.
+
+**Security.** Login and logout records grouped by device, devices that showed up on a single
+day, a time-of-day table, and account change history. IPs aren't looked up on a map. That
+would need a network request.
+
+**Compare.** Feed it an older export, or a small record file you saved last time, and it
+shows new followers, unfollowers, people gone from both lists, and newly vanished DMs.
+
+<img src="docs/readme/card-en.jpg" align="right" width="240" alt="Result card dialog with a pastel PNG preview">
+
+**Result card.** A 1080×1920 PNG for stories: follow-back rate, DM total, most active hour.
+Numbers only. Other people's usernames stay out unless you tick a box, and then it warns
+you before you share.
+
+**Korean and English.** The app opens in your browser's language. The button in the top
+right switches it and remembers your pick. Your results stay on screen when you switch.
+
+<br clear="right">
+
+## What it won't tell you
+
+| You want to know | Reality |
 |---|---|
-| Who viewed my profile? | ❌ Not in the export. Apps that claim this are guessing or scamming. |
-| Who blocked me, for sure? | ❌ Blocking and deleting look the same in the data. Hence **estimate**. |
-| Who liked someone else's post? | ❌ Your export only has your own activity. |
+| Who viewed my profile | Not in the export. Not anywhere you can get it. Apps that say otherwise are guessing. |
+| Who blocked me, for sure | Blocking and account deletion look identical in the data. |
+| Who liked someone else's post | Your export only contains *your* activity. |
+
+These show up in the app as **not available**, with a one-line explanation. No upsell.
 
 ## How it works
 
 <p align="center">
-  <img src="docs/readme/flow.svg" alt="export.zip goes into the browser tab: unzip JSON only, parse, count, screen. Arrow to the internet is crossed out." width="100%">
+  <img src="docs/readme/flow.svg" alt="export.zip goes into the browser tab: unzip (JSON only), parse, count, screen. The arrow to the internet is crossed out." width="100%">
 </p>
 
-- **Streaming unzip** with [`fflate`](https://github.com/101arrowz/fflate). Only `.json` entries are inflated; your 150 MB of photos and videos are skipped, not loaded into memory.
-- **Mojibake repair.** Instagram's export stores UTF-8 text as if it were Latin-1, so `í\u0095\u009c` has to become `한`. Every string gets fixed.
-- **Format sniffing.** Full export, follow-only export, several ZIPs at once, or loose JSON files: all accepted. An HTML export, a Facebook file, a corrupted ZIP or a mix of two accounts gets a specific "here's how to re-download" message instead of a stack trace.
-- **Snapshots** go to IndexedDB: follower and following IDs plus dates, nothing else. Safari wipes that after 7 days of not visiting, so you can also save it as a small JSON record file.
-- **CSP** in the built HTML: `default-src 'none'; connect-src 'none'`. The browser itself would block a request even if we wrote one by accident.
-- **A test that greps the build** for `fetch`, `XMLHttpRequest`, `WebSocket`, `sendBeacon` and external URLs. If one sneaks into `dist/`, `npm run check:dist` fails.
+A few things that took longer than they should have:
 
-## Get your export
+- **Exports are big.** A full one can be ~155 MB, mostly photos and videos. FollowNote streams the
+  ZIP with [fflate](https://github.com/101arrowz/fflate) and only inflates `.json` entries.
+  The media never touches memory.
+- **The text is broken.** Instagram writes UTF-8 bytes as if they were Latin-1, so Korean
+  `한` arrives as `"í\u0095\u009c"`. Every string gets repaired before anything else.
+- **People upload the wrong thing.** HTML exports, Facebook files, two accounts mixed together,
+  and ZIPs that come out corrupted when downloaded through the Naver app on Android. Each one
+  gets its own "here's how to re-download" message.
+- **Safari forgets.** Snapshots for Compare live in IndexedDB (follower IDs and dates, never
+  DM text), but Safari clears that after 7 days without a visit. So you can also save a record
+  file and load it next time.
+- **"No network requests" is enforced, not promised.** The built page ships with a CSP of
+  `default-src 'none'; connect-src 'none'`, and a test scans `dist/` for `fetch`,
+  `XMLHttpRequest`, `WebSocket`, `sendBeacon` and external URLs. If one sneaks in, the check fails.
 
-1. Instagram app → Accounts Center → **Download your information**.
-2. Format **JSON** (not HTML), date range **All time**.
-3. Pick **Followers and following**. Add **Messages** if you want the DM tabs.
-4. Wait for the notification. The download link **expires in 4 days**, so grab it.
-
-## Project layout
+No framework, no chart library. Vanilla TypeScript, SVG and one CSS file. The whole app is
+about 100 KB of JS before gzip.
 
 ```text
 src/
-├── input/     # what did the user just drop? ZIP / JSON / nonsense. Streaming unzip.
-├── parse/     # export JSON → plain objects, mojibake fixed
-├── metrics/   # follow, DM, vanished, security, compare, card: pure functions
-├── store/     # IndexedDB snapshots
-└── ui/        # vanilla DOM, one CSS file, zero frameworks
-tests/
-└── fixtures/  # builds fake export ZIPs that mimic the real key structure
+├── input/     what did you just drop? ZIP, loose JSON, or something else
+├── parse/     export JSON → plain objects, text repaired
+├── metrics/   follow, DM, vanished, security, compare, card (pure functions)
+├── store/     IndexedDB snapshots
+└── ui/        vanilla DOM
 ```
 
-No React, no state library, no chart library. Charts are SVG and CSS. The only runtime
-dependency is `fflate`, because writing an inflate implementation is where fun goes to die.
+## Getting your data
+
+<img src="docs/readme/start-en.jpg" align="right" width="240" alt="Start screen with a ZIP picker and the four export steps">
+
+1. In the Instagram app, open Accounts Center → **Download your information**.
+2. Format: **JSON**. Not HTML. Date range: **All time**.
+3. Select **Followers and following**. Add **Messages** if you want the DM tabs.
+4. Wait for the notification. The download link **expires after 4 days**.
+
+Then drop the ZIP on the start screen. A full export takes a few seconds on a laptop and
+can take tens of seconds on a phone.
+
+<br clear="right">
 
 ## FAQ
 
-**Is my DM text uploaded anywhere?**
-No. It isn't even saved locally. The app counts messages and forgets the text when you close the tab.
+**Does my DM text get uploaded?**
+No. It isn't stored locally either. The app counts messages and keeps the text only in the
+tab's memory while it's open.
 
-**Why does it say "estimate" so much?**
-Because the export genuinely can't distinguish some cases, and we'd rather show a yellow badge than a confident lie.
+**Why so many "estimate" badges?**
+Because some things really can't be told apart from the export. A deactivated account and an
+account that blocked you leave the same trace.
 
-**Why vanilla TypeScript?**
-Six tabs don't need a framework. The whole app is about 80 KB of JS before gzip.
+**Is there a hosted version?**
+Not yet. When there is, the analyzer will live on its own origin with the CSP above, away from
+anything that runs ads or third-party scripts.
 
-**Is it deployed?**
-Not yet. It's local-only for now. When it ships, the analyzer will live on its own origin with the CSP above.
+**Why "FollowNote" and not something with "gram" in it?**
+Because it isn't an Instagram product, and the name shouldn't suggest it is.
 
-## License
+---
 
-No license file yet, so all rights reserved for now.
+<sub>Not affiliated with, endorsed by, or connected to Meta or Instagram. "Instagram" is used only to describe which export file this reads. Screenshots use made-up test data; <code>@sleepy.coder</code> is not a real account.</sub>
+
+<sub>No license yet. All rights reserved for now.</sub>
