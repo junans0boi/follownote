@@ -1,3 +1,4 @@
+import { L } from '../i18n'
 import { button, h } from './components'
 import { previousPicker } from './views/compare'
 
@@ -17,9 +18,9 @@ export interface StartScreen {
 export function mountStart(root: HTMLElement, onFiles: (current: File[], previous?: File[]) => void): StartScreen {
   const input = h('input', { class: 'sr-only', attrs: { type: 'file', accept: '.zip,.json,application/zip,application/json', multiple: '', tabindex: '-1', 'aria-hidden': 'true' } })
   let busy = false
-  const pick = button('ZIP 파일 선택', () => { if (!busy) input.click() }, 'primary')
+  const pick = button(L('ZIP 파일 선택', 'Choose ZIP file'), () => { if (!busy) input.click() }, 'primary')
   const status = h('p', { class: 'dropzone__status', attrs: { role: 'status' } })
-  const bar = h('progress', { class: 'dropzone__progress', attrs: { max: '1', value: '0', 'aria-label': '파일 읽기 진행률', hidden: '' } })
+  const bar = h('progress', { class: 'dropzone__progress', attrs: { max: '1', value: '0', 'aria-label': L('파일 읽기 진행률', 'File reading progress'), hidden: '' } })
   const errorSlot = h('div', { class: 'start__error' })
   const previous = previousPicker()
 
@@ -50,9 +51,9 @@ export function mountStart(root: HTMLElement, onFiles: (current: File[], previou
       },
     },
     // 터치 기기(pointer: coarse)에서는 CSS가 끌어다 놓기 문구 대신 고르기 문구를 보인다
-    h('p', { class: 'dropzone__title dropzone__title--drag', text: '내보내기 ZIP을 여기에 끌어다 놓으세요' }),
-    h('p', { class: 'dropzone__title dropzone__title--pick', text: '내보내기 ZIP 파일을 고르세요' }),
-    h('p', { class: 'dropzone__hint', text: '또는' }),
+    h('p', { class: 'dropzone__title dropzone__title--drag', text: L('내보내기 ZIP을 여기에 끌어다 놓으세요', 'Drag your export ZIP here') }),
+    h('p', { class: 'dropzone__title dropzone__title--pick', text: L('내보내기 ZIP 파일을 고르세요', 'Choose your export ZIP file') }),
+    h('p', { class: 'dropzone__hint', text: L('또는', 'or') }),
     pick,
     input,
     status,
@@ -67,8 +68,8 @@ export function mountStart(root: HTMLElement, onFiles: (current: File[], previou
       h(
         'section',
         { class: 'hero start__hero' },
-        h('h1', { class: 'start__title', text: '내 팔로워와 팔로잉을 이 기기에서 확인하세요', attrs: { tabindex: '-1' } }),
-        h('p', { class: 'privacy' }, h('span', { class: 'privacy__dot', attrs: { 'aria-hidden': 'true' } }), '데이터는 이 기기 밖으로 나가지 않습니다'),
+        h('h1', { class: 'start__title', text: L('내 팔로워와 팔로잉을 이 기기에서 확인하세요', 'Check your followers and following on this device'), attrs: { tabindex: '-1' } }),
+        h('p', { class: 'privacy' }, h('span', { class: 'privacy__dot', attrs: { 'aria-hidden': 'true' } }), L('데이터는 이 기기 밖으로 나가지 않습니다', 'Your data never leaves this device')),
         drop,
         errorSlot,
       ),
@@ -78,14 +79,14 @@ export function mountStart(root: HTMLElement, onFiles: (current: File[], previou
         h(
           'section',
           { class: 'sheet__head' },
-          h('h2', { class: 'sheet__title', text: '내보내기 파일 받는 법' }),
+          h('h2', { class: 'sheet__title', text: L('내보내기 파일 받는 법', 'How to get your export file') }),
           h(
             'ol',
             { class: 'steps' },
-            h('li', { text: 'Instagram 앱의 계정 센터에서 "내 정보 다운로드"를 엽니다.' }),
-            h('li', {}, '형식은 ', h('strong', { text: 'JSON' }), ', 기간은 ', h('strong', { text: '"전체"' }), '를 고릅니다.'),
-            h('li', {}, '"팔로워 및 팔로잉"을 고릅니다. DM 분석까지 원하면 ', h('strong', { text: '"메시지"' }), '도 함께 고릅니다.'),
-            h('li', {}, '준비되면 알림이 옵니다. 다운로드 링크는 ', h('strong', { text: '4일 뒤 만료' }), '되니 그 안에 받아 두세요.'),
+            h('li', { text: L('Instagram 앱의 계정 센터에서 "내 정보 다운로드"를 엽니다.', 'In the Instagram app, open "Download your information" in the Accounts Center.') }),
+            h('li', {}, L('형식은 ', 'Choose '), h('strong', { text: 'JSON' }), L(', 기간은 ', ' as the format and '), h('strong', { text: L('"전체"', '"All time"') }), L('를 고릅니다.', ' as the date range.')),
+            h('li', {}, L('"팔로워 및 팔로잉"을 고릅니다. DM 분석까지 원하면 ', 'Choose "Followers and following". To analyze DMs too, also choose '), h('strong', { text: L('"메시지"', '"Messages"') }), L('도 함께 고릅니다.', '.')),
+            h('li', {}, L('준비되면 알림이 옵니다. 다운로드 링크는 ', "You'll get a notification when it's ready. The download link "), h('strong', { text: L('4일 뒤 만료', 'expires in 4 days') }), L('되니 그 안에 받아 두세요.', ', so download it before then.')),
           ),
         ),
         previous.el,
@@ -99,13 +100,13 @@ export function mountStart(root: HTMLElement, onFiles: (current: File[], previou
       pick.setAttribute('aria-disabled', String(on))
       previous.setDisabled(on)
       drop.classList.toggle('dropzone--busy', on)
-      status.textContent = on ? '파일을 읽는 중이에요' : ''
+      status.textContent = on ? L('파일을 읽는 중이에요', 'Reading your files') : ''
       bar.hidden = !on
       bar.value = 0
     },
     setProgress(ratio) {
       bar.value = ratio
-      const text = ratio >= 1 ? '분석하는 중이에요' : '파일을 읽는 중이에요'
+      const text = ratio >= 1 ? L('분석하는 중이에요', 'Analyzing') : L('파일을 읽는 중이에요', 'Reading your files')
       if (status.textContent !== text) status.textContent = text // 같은 문구를 다시 넣어 화면 읽기가 반복하지 않게
     },
     setError(el) {

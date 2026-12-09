@@ -142,7 +142,7 @@ test('비교 화면 접근성: 다시 그릴 때 alert 제거, 대화상자 설�
   const t = src('views/compare.ts')
   expect(t).toContain("removeAttribute('role')")
   expect(t).toContain("'aria-describedby': 'confirm-desc'")
-  expect(t).toContain("h('h2', { class: 'panel__title', text: '기록' })")
+  expect(t).toContain("h('h2', { class: 'panel__title', text: L('기록', 'Records') })")
   expect(t).toContain("'list__row follow-row'")
   expect(t).not.toContain('style.display')
   expect(t).toContain('clear.hidden')

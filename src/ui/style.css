@@ -929,6 +929,15 @@ body:is([data-tab='summary'], [data-tab='start']) .brand__tag {
   justify-content: flex-end;
   gap: var(--space-1);
 }
+.header__tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.lang-switch {
+  flex: none;
+}
 .card-dialog {
   width: min(calc(100% - 2 * var(--space-4)), 28rem);
   max-height: calc(100dvh - 2 * var(--space-4));

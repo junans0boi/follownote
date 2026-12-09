@@ -1,4 +1,5 @@
 // 요약 탭 지표 (#18). 다른 탭의 지표 함수를 그대로 써서 숫자만 센다.
+import { L } from '../i18n'
 import type { ExportData, FollowEntry } from '../parse/types'
 import { dmStats } from './dm'
 import { followStatus } from './follow'
@@ -12,14 +13,17 @@ export interface DataRange {
   to: number // ms
 }
 
-export const RANGE_LABELS: Record<RangeKind, string> = {
-  followers: '팔로워',
-  following: '팔로잉',
-  dm: 'DM',
-  login: '로그인·로그아웃 기록',
-  account: '계정 변경 이력',
-  activity: '계정 활동',
+const RANGE_LABELS: Record<RangeKind, [string, string]> = {
+  followers: ['팔로워', 'Followers'],
+  following: ['팔로잉', 'Following'],
+  dm: ['DM', 'DMs'],
+  login: ['로그인·로그아웃 기록', 'Logins and logouts'],
+  account: ['계정 변경 이력', 'Account changes'],
+  activity: ['계정 활동', 'Account activity'],
 }
+
+/** 데이터 종류 이름. 언어가 바뀌면 다시 그리므로 그릴 때 부른다. */
+export const rangeLabel = (kind: RangeKind): string => L(...RANGE_LABELS[kind])
 
 const toMs = (xs: { ts: number }[] | null): number[] | null => xs && xs.map((x) => x.ts * 1000)
 
