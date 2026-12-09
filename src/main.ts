@@ -1,4 +1,5 @@
 import './ui/style.css'
+import { detectLang, L, lang, setLang } from './i18n'
 import { classifyInput } from './input/classify'
 import { readInputs } from './input/readZip'
 import { parseExport } from './parse/export'
@@ -28,7 +29,8 @@ const VIEWS: Partial<Record<Tab, View>> = {
 }
 const TABS = Object.keys(VIEWS) as Tab[]
 
-const shell = mountShell(document.getElementById('app')!)
+setLang(detectLang())
+let shell = mountShell(document.getElementById('app')!, switchLang)
 let data: ExportData | null = null
 let start: StartScreen
 let shown: { tab: Tab; update?: (sub: string | null) => void } | null = null
@@ -51,8 +53,8 @@ function showStart(focus = false, keep = false): void {
 
 function resumeNote(): HTMLElement {
   return panel(
-    h('p', { text: '방금 본 분석 결과가 아직 남아 있어요.' }),
-    button('결과로 돌아가기', () => {
+    h('p', { text: L('방금 본 분석 결과가 아직 남아 있어요.', 'Your last results are still here.') }),
+    button(L('결과로 돌아가기', 'Back to results'), () => {
       history.pushState(null, '', '#summary')
       route()
     }),
@@ -62,7 +64,7 @@ function resumeNote(): HTMLElement {
 // 결과는 메모리에만 둔다. 새로 고침이나 Safari가 탭을 다시 열면 사라지니, 결과 주소로 열렸을 때 이유를 알린다
 function reloadNote(): HTMLElement {
   return panel(
-    h('p', { text: '페이지가 다시 열려 분석 결과가 지워졌어요. 결과는 이 기기 메모리에만 두고 어디에도 저장하지 않기 때문이에요. ZIP을 다시 골라 주세요.' }),
+    h('p', { text: L('페이지가 다시 열려 분석 결과가 지워졌어요. 결과는 이 기기 메모리에만 두고 어디에도 저장하지 않기 때문이에요. ZIP을 다시 골라 주세요.', 'The page was reopened, so the results are gone. They only ever lived in this tab’s memory and were never saved anywhere. Please pick your ZIP again.') }),
   )
 }
 
@@ -100,13 +102,24 @@ function route(): void {
   if (shown?.tab === tab && shown.update) return shown.update(sub) // 같은 탭 안 이동(DM 목록 ↔ 상세)은 화면이 상태를 지킨 채 바꾼다
   if (!shown) {
     // 시작 화면에서 결과로 넘어올 때 머리글 단추를 단다
-    shell.setAction(button('다른 파일 열기', () => showStart(true), 'quiet'))
+    shell.setAction(button(L('다른 파일 열기', 'New file'), () => showStart(true), 'quiet'))
     document.querySelector('.header__action')?.prepend(cardButton(data)) // 결과 카드(#20). setAction(null)이 함께 지운다
   }
   shell.setTabs(TABS, tab)
   const update = VIEWS[tab]!(shell.content, data, sub)
   shown = { tab, update: typeof update === 'function' ? update : undefined }
   if (!sub) shell.content.querySelector<HTMLElement>('.view-title')?.focus()
+}
+
+/** 언어를 바꾸고 틀과 지금 화면을 다시 그린다. 분석 결과(data)는 그대로 둔다. */
+function switchLang(): void {
+  setLang(lang === 'ko' ? 'en' : 'ko', true)
+  const onStart = !shown
+  shell = mountShell(document.getElementById('app')!, switchLang)
+  shown = null
+  if (onStart) showStart(false, true)
+  else route()
+  document.querySelector<HTMLElement>('.lang-switch')?.focus() // 다시 그려도 초점을 언어 버튼에 둔다
 }
 
 window.addEventListener('hashchange', route)

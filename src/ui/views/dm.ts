@@ -1,3 +1,4 @@
+import { L, locale, plural } from '../../i18n'
 import { DM_DEFAULTS, dmStats, groupStats, type DmOptions, type GroupStats, type PartnerStats } from '../../metrics/dm'
 import { VANISHED_NAMES } from '../../metrics/vanished'
 import type { ExportData } from '../../parse/types'
@@ -32,32 +33,42 @@ export function fillMonths(monthly: Record<string, number>): [string, number][] 
 
 /** 답장 시간(분)을 읽기 쉬운 말로. */
 export function fmtMinutes(min: number | null): string {
-  if (min === null) return '데이터 없음'
-  if (min < 1) return '1분 미만'
+  if (min === null) return L('데이터 없음', 'No data')
+  if (min < 1) return L('1분 미만', 'Under 1 min')
   const total = Math.round(min)
   const hours = Math.floor(total / 60)
   const rest = total % 60
-  if (!hours) return `${rest}분`
-  return rest ? `${hours}시간 ${rest}분` : `${hours}시간`
+  if (!hours) return L(`${rest}분`, `${rest} min`)
+  return rest ? L(`${hours}시간 ${rest}분`, `${hours} hr ${rest} min`) : L(`${hours}시간`, `${hours} hr`)
 }
 
 /** 화면에 보여줄 계산 기준. 값은 DM_DEFAULTS에서 온다. */
 export function criteria(o: DmOptions = DM_DEFAULTS): string[] {
   return [
-    `대화가 ${o.sessionGapHours}시간 이상 끊기면 새 대화로 봐요. 새 대화의 첫 메시지를 보낸 쪽이 "먼저 말 건" 사람이에요.`,
-    `답장 시간은 보낸 사람이 바뀔 때까지 걸린 시간이에요. ${o.replyCapHours}시간 넘게 걸린 답장은 빼고 중앙값을 내요.`,
+    L(
+      `대화가 ${o.sessionGapHours}시간 이상 끊기면 새 대화로 봐요. 새 대화의 첫 메시지를 보낸 쪽이 "먼저 말 건" 사람이에요.`,
+      `A gap of ${o.sessionGapHours} hours or more starts a new conversation. Whoever sends its first message "started" it.`,
+    ),
+    L(
+      `답장 시간은 보낸 사람이 바뀔 때까지 걸린 시간이에요. ${o.replyCapHours}시간 넘게 걸린 답장은 빼고 중앙값을 내요.`,
+      `Reply time is how long it takes for the other side to answer. Replies that took over ${o.replyCapHours} hours are left out of the median.`,
+    ),
     driftRule(o),
   ]
 }
 const driftRule = (o: DmOptions) =>
-  `멀어진 사람: 메시지를 ${fmt(o.driftMinMessages)}개 이상 주고받았는데, 내보내기 시점 기준 ${o.driftQuietDays}일 이상 대화가 없는 1:1 상대예요.`
+  L(
+    `멀어진 사람: 메시지를 ${fmt(o.driftMinMessages)}개 이상 주고받았는데, 내보내기 시점 기준 ${o.driftQuietDays}일 이상 대화가 없는 1:1 상대예요.`,
+    `Drifted apart: one-on-one chats with ${fmt(o.driftMinMessages)} or more messages but none in the ${o.driftQuietDays} days before the export.`,
+  )
 
-const day = (ms: number): string => (ms ? new Date(ms).toLocaleDateString('ko-KR') : '—')
-const monthLabel = (k: string): string => `${k.slice(0, 4)}년 ${Number(k.slice(5))}월`
+const day = (ms: number): string => (ms ? new Date(ms).toLocaleDateString(locale()) : '—')
+const monthLabel = (k: string): string =>
+  L(`${k.slice(0, 4)}년 ${Number(k.slice(5))}월`, new Date(Number(k.slice(0, 4)), Number(k.slice(5)) - 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }))
 const pct = (x: number) => `${Math.round(x * 100)}%`
 const isVanished = (p: PartnerStats) => VANISHED_NAMES.includes(p.partner)
-const VANISHED_REASON = '차단, 계정 삭제, 비활성화 중 무엇인지 구분할 수 없어요'
-const DRIFT_REASON = '대화가 끊긴 날짜로만 판단해요. 왜 끊겼는지는 알 수 없어요'
+const vanishedReason = () => L('차단, 계정 삭제, 비활성화 중 무엇인지 구분할 수 없어요', "Can't tell whether you were blocked or the account was deleted or deactivated")
+const driftReason = () => L('대화가 끊긴 날짜로만 판단해요. 왜 끊겼는지는 알 수 없어요', "Based only on when the chat stopped. It can't tell why")
 
 /** 날짜·시간처럼 긴 값의 지표. 큰 숫자 크기로는 좁은 칸에서 두 줄로 꺾여 한 단계 작게 쓴다. */
 const textStat = (...args: Parameters<typeof stat>): HTMLElement => {
@@ -77,20 +88,23 @@ function svg(tag: string, attrs: Record<string, string | number>, ...children: (
 /** 월별 막대 그래프(인라인 SVG). 같은 내용을 글 요약과 표로도 준다. */
 function monthlyChart(monthly: Record<string, number>): HTMLElement {
   const series = fillMonths(monthly)
-  if (!series.length) return emptyState('월별 그래프를 그릴 메시지가 없어요', '이 대화에는 날짜가 든 메시지가 없어요.')
+  if (!series.length) return emptyState(L('월별 그래프를 그릴 메시지가 없어요', 'No messages to chart by month'), L('이 대화에는 날짜가 든 메시지가 없어요.', 'This chat has no messages with dates.'))
   const max = Math.max(...series.map(([, c]) => c))
   const [peakMonth] = series.find(([, c]) => c === max)!
-  const summary = `${monthLabel(series[0][0])}부터 ${monthLabel(series.at(-1)![0])}까지 ${fmt(series.length)}개월. 가장 많은 달은 ${monthLabel(peakMonth)} ${fmt(max)}개예요.`
+  const summary = L(
+    `${monthLabel(series[0][0])}부터 ${monthLabel(series.at(-1)![0])}까지 ${fmt(series.length)}개월. 가장 많은 달은 ${monthLabel(peakMonth)} ${fmt(max)}개예요.`,
+    `${monthLabel(series[0][0])} to ${monthLabel(series.at(-1)![0])}, ${plural(series.length, 'month', 'months')}. The busiest month was ${monthLabel(peakMonth)} with ${plural(max, 'message', 'messages')}.`,
+  )
   const STEP = 10 // 막대 8 + 틈 2
   const plot = svg(
     'svg',
-    { class: 'dm-chart__plot', viewBox: `0 0 ${series.length * STEP} 100`, preserveAspectRatio: 'none', role: 'img', 'aria-label': '월별 메시지 막대 그래프' }, // 요약은 figcaption이 준다
+    { class: 'dm-chart__plot', viewBox: `0 0 ${series.length * STEP} 100`, preserveAspectRatio: 'none', role: 'img', 'aria-label': L('월별 메시지 막대 그래프', 'Bar chart of messages by month') }, // 요약은 figcaption이 준다
     ...series.map(([k, c], i) => {
       const bh = c ? Math.max((c / max) * 100, 1.5) : 0
       return svg(
         'g',
         {},
-        svg('title', {}, `${monthLabel(k)}: ${fmt(c)}개`),
+        svg('title', {}, L(`${monthLabel(k)}: ${fmt(c)}개`, `${monthLabel(k)}: ${plural(c, 'message', 'messages')}`)),
         svg('rect', { class: 'dm-chart__hit', x: i * STEP, y: 0, width: STEP, height: 100 }), // 막대보다 넓은 툴팁 영역
         svg('rect', { class: 'dm-chart__bar', x: i * STEP + 1, y: 100 - bh, width: STEP - 2, height: bh }),
       )
@@ -99,8 +113,8 @@ function monthlyChart(monthly: Record<string, number>): HTMLElement {
   return h(
     'figure',
     { class: 'dm-chart' },
-    h('figcaption', { class: 'dm-chart__caption' }, h('h3', { class: 'dm-chart__title', text: '월별 메시지' }), h('p', { class: 'muted', text: summary })),
-    h('p', { class: 'dm-chart__max', attrs: { 'aria-hidden': 'true' }, text: `최대 ${fmt(max)}개` }),
+    h('figcaption', { class: 'dm-chart__caption' }, h('h3', { class: 'dm-chart__title', text: L('월별 메시지', 'Messages by month') }), h('p', { class: 'muted', text: summary })),
+    h('p', { class: 'dm-chart__max', attrs: { 'aria-hidden': 'true' }, text: L(`최대 ${fmt(max)}개`, `Max ${fmt(max)}`) }),
     plot,
     h(
       'div',
@@ -111,13 +125,13 @@ function monthlyChart(monthly: Record<string, number>): HTMLElement {
     h(
       'details',
       { class: 'dm-chart__table' },
-      h('summary', { text: '월별 숫자 표로 보기' }),
+      h('summary', { text: L('월별 숫자 표로 보기', 'Show monthly numbers as a table') }),
       h(
         'table',
         {},
-        h('caption', { class: 'sr-only', text: '월별 메시지 수' }),
-        h('thead', {}, h('tr', {}, h('th', { text: '달', attrs: { scope: 'col' } }), h('th', { text: '메시지', attrs: { scope: 'col' } }))),
-        h('tbody', {}, ...series.map(([k, c]) => h('tr', {}, h('th', { text: monthLabel(k), attrs: { scope: 'row' } }), h('td', { text: `${fmt(c)}개` })))),
+        h('caption', { class: 'sr-only', text: L('월별 메시지 수', 'Messages per month') }),
+        h('thead', {}, h('tr', {}, h('th', { text: L('달', 'Month'), attrs: { scope: 'col' } }), h('th', { text: L('메시지', 'Messages'), attrs: { scope: 'col' } }))),
+        h('tbody', {}, ...series.map(([k, c]) => h('tr', {}, h('th', { text: monthLabel(k), attrs: { scope: 'row' } }), h('td', { text: L(`${fmt(c)}개`, fmt(c)) })))),
       ),
     ),
   )
@@ -129,8 +143,8 @@ const partnerName = (p: PartnerStats): HTMLElement =>
     'span',
     { class: 'dm-name' },
     h('span', { class: 'dm-name__text', text: p.partner }),
-    isVanished(p) ? estimateBadge(VANISHED_REASON) : null,
-    p.box === 'message_requests' ? badge('메시지 요청') : null,
+    isVanished(p) ? estimateBadge(vanishedReason()) : null,
+    p.box === 'message_requests' ? badge(L('메시지 요청', 'Message request')) : null,
   )
 
 /**
@@ -139,7 +153,7 @@ const partnerName = (p: PartnerStats): HTMLElement =>
  * 돌려주는 함수는 같은 탭 안에서 주소가 바뀔 때 main.ts가 부른다(검색어·정렬을 지킨 채 목록/상세를 바꾼다).
  */
 export function renderDm(el: HTMLElement, d: ExportData, sub: string | null = null): ((sub: string | null) => void) | void {
-  if (d.threads === null) return el.replaceChildren(viewTitle('DM 관계'), noDmData(d.dmSkippedLoose))
+  if (d.threads === null) return el.replaceChildren(viewTitle(L('DM 관계', 'DMs')), noDmData(d.dmSkippedLoose))
   const partners = dmStats(d.threads, d.me.name, d.exportedAt)
   const groups = groupStats(d.threads, d.me.name)
   const drifted = partners.filter((p) => p.drifted)
@@ -155,7 +169,7 @@ export function renderDm(el: HTMLElement, d: ExportData, sub: string | null = nu
       'button',
       { class: 'dm-row', attrs: { type: 'button' }, on: { click: () => { back = { p, where }; fromList = true; location.hash = subHash('dm', p.threadId) } } },
       partnerName(p),
-      h('span', { class: 'dm-row__meta', text: `메시지 ${fmt(p.total)}개 · 마지막 ${day(p.last)}` }),
+      h('span', { class: 'dm-row__meta', text: L(`메시지 ${fmt(p.total)}개 · 마지막 ${day(p.last)}`, `${plural(p.total, 'message', 'messages')} · last ${day(p.last)}`) }),
     )
     if (back?.p === p && back.where === where) restore = b
     return b
@@ -171,15 +185,15 @@ export function renderDm(el: HTMLElement, d: ExportData, sub: string | null = nu
     fromList = false
     const search = h('input', {
       class: 'field__input',
-      attrs: { id: 'dm-search', type: 'search', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', placeholder: '예: 민지' },
+      attrs: { id: 'dm-search', type: 'search', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', placeholder: L('예: 민지', 'e.g. Alex') },
       on: { input: () => { query = search.value; draw() } },
     })
     search.value = query
     const sort = h(
       'select',
       { class: 'field__input', attrs: { id: 'dm-sort' }, on: { change: () => { order = sort.value as PartnerOrder; draw() } } },
-      h('option', { text: '메시지 많은 순', attrs: { value: 'total' } }),
-      h('option', { text: '최근 대화 순', attrs: { value: 'recent' } }),
+      h('option', { text: L('메시지 많은 순', 'Most messages'), attrs: { value: 'total' } }),
+      h('option', { text: L('최근 대화 순', 'Most recent'), attrs: { value: 'recent' } }),
     )
     sort.value = order
     const count = h('p', { class: 'muted' })
@@ -190,48 +204,73 @@ export function renderDm(el: HTMLElement, d: ExportData, sub: string | null = nu
     function draw(announce = true): void {
       const shown = pickPartners(partners, query, order)
       const q = query.trim()
-      count.textContent = q ? `${fmt(partners.length)}명 중 ${fmt(shown.length)}명` : `1:1 대화 상대 ${fmt(partners.length)}명`
+      count.textContent = q
+        ? L(`${fmt(partners.length)}명 중 ${fmt(shown.length)}명`, `${fmt(shown.length)} of ${plural(partners.length, 'person', 'people')}`)
+        : L(`1:1 대화 상대 ${fmt(partners.length)}명`, `${plural(partners.length, 'person', 'people')} you talk to one-on-one`)
       if (announce) live.say(count.textContent)
       const empty = q
-        ? emptyState(`"${q}"와 맞는 상대가 없어요`, '표시 이름 일부만 입력해도 찾을 수 있어요.', button('검색 지우기', () => { search.value = query = ''; draw(); search.focus() }))
-        : emptyState('1:1 대화가 없어요', '이 내보내기의 DM에는 메시지가 있는 1:1 대화가 없어요.')
+        ? emptyState(
+            L(`"${q}"와 맞는 상대가 없어요`, `No one matches "${q}"`),
+            L('표시 이름 일부만 입력해도 찾을 수 있어요.', 'You can search with just part of a display name.'),
+            button(L('검색 지우기', 'Clear search'), () => { search.value = query = ''; draw(); search.focus() }),
+          )
+        : emptyState(L('1:1 대화가 없어요', 'No one-on-one chats'), L('이 내보내기의 DM에는 메시지가 있는 1:1 대화가 없어요.', 'The DMs in this export have no one-on-one chats with messages.'))
       // shortcut: 상대가 수천 명이어도 한 번에 그린다. 느리면 follow.ts처럼 나눠 그린다.
-      results.replaceChildren(rowList(shown, '대화 상대 목록', 'list', empty))
+      results.replaceChildren(rowList(shown, L('대화 상대 목록', 'People you talk to'), 'list', empty))
     }
 
     const groupRow = (g: GroupStats) =>
       h(
         'div',
         { class: 'dm-group' },
-        h('span', { class: 'dm-name__text', text: g.title || '이름 없는 단체방' }),
+        h('span', { class: 'dm-name__text', text: g.title || L('이름 없는 단체방', 'Unnamed group chat') }),
         h('span', {
           class: 'dm-row__meta',
-          text: `내 메시지 ${fmt(g.mine)} / 전체 ${fmt(g.total)}${g.total ? ` (${pct(g.mine / g.total)})` : ''} · 마지막 ${day(g.last)}`,
+          text: L(
+            `내 메시지 ${fmt(g.mine)} / 전체 ${fmt(g.total)}${g.total ? ` (${pct(g.mine / g.total)})` : ''} · 마지막 ${day(g.last)}`,
+            `You ${fmt(g.mine)} / total ${fmt(g.total)}${g.total ? ` (${pct(g.mine / g.total)})` : ''} · last ${day(g.last)}`,
+          ),
         }),
       )
 
     draw(false)
-    const title = viewTitle('DM 관계')
+    const title = viewTitle(L('DM 관계', 'DMs'))
     el.replaceChildren(
       title,
-      h('p', { class: 'muted', text: `1:1 대화 ${fmt(partners.length)}개 · 단체방 ${fmt(groups.length)}개 · 내보내기 시점 ${day(d.exportedAt)}` }),
+      h('p', {
+        class: 'muted',
+        text: L(
+          `1:1 대화 ${fmt(partners.length)}개 · 단체방 ${fmt(groups.length)}개 · 내보내기 시점 ${day(d.exportedAt)}`,
+          `${plural(partners.length, 'one-on-one chat', 'one-on-one chats')} · ${plural(groups.length, 'group chat', 'group chats')} · exported ${day(d.exportedAt)}`,
+        ),
+      }),
       h(
         'section',
         { class: 'dm-section', attrs: { 'aria-labelledby': 'dm-drift-title' } },
-        h('h2', { class: 'panel__title', text: '멀어진 사람', attrs: { id: 'dm-drift-title' } }),
-        h('p', { class: 'muted' }, `${driftRule(DM_DEFAULTS)} 날짜로만 고른 것이라 왜 대화가 끊겼는지는 알 수 없어요. `, estimateBadge(DRIFT_REASON)),
-        rowList(drifted, '멀어진 사람 목록', 'drift', emptyState('멀어진 사람이 없어요', '예전에 활발했다가 최근 대화가 끊긴 1:1 상대가 없어요.')),
+        h('h2', { class: 'panel__title', text: L('멀어진 사람', 'Drifted apart'), attrs: { id: 'dm-drift-title' } }),
+        h(
+          'p',
+          { class: 'muted' },
+          `${driftRule(DM_DEFAULTS)} ${L('날짜로만 고른 것이라 왜 대화가 끊겼는지는 알 수 없어요.', "These are picked by date only, so it can't tell why a chat stopped.")} `,
+          estimateBadge(driftReason()),
+        ),
+        rowList(
+          drifted,
+          L('멀어진 사람 목록', 'People you drifted apart from'),
+          'drift',
+          emptyState(L('멀어진 사람이 없어요', 'No one has drifted apart'), L('예전에 활발했다가 최근 대화가 끊긴 1:1 상대가 없어요.', 'No one-on-one chat was active and then went quiet.')),
+        ),
       ),
       h(
         'section',
         { class: 'dm-section', attrs: { 'aria-labelledby': 'dm-list-title' } },
-        h('h2', { class: 'panel__title', text: '대화 상대', attrs: { id: 'dm-list-title' } }),
-        h('p', { class: 'muted', text: '상대를 고르면 주고받은 패턴과 월별 그래프를 볼 수 있어요.' }),
+        h('h2', { class: 'panel__title', text: L('대화 상대', 'Chats'), attrs: { id: 'dm-list-title' } }),
+        h('p', { class: 'muted', text: L('상대를 고르면 주고받은 패턴과 월별 그래프를 볼 수 있어요.', 'Pick someone to see how you message each other and a monthly chart.') }),
         h(
           'div',
           { class: 'follow-tools' },
-          h('div', { class: 'field' }, h('label', { class: 'field__label', text: '이름 검색', attrs: { for: 'dm-search' } }), search),
-          h('div', { class: 'field' }, h('label', { class: 'field__label', text: '정렬', attrs: { for: 'dm-sort' } }), sort),
+          h('div', { class: 'field' }, h('label', { class: 'field__label', text: L('이름 검색', 'Search names'), attrs: { for: 'dm-search' } }), search),
+          h('div', { class: 'field' }, h('label', { class: 'field__label', text: L('정렬', 'Sort'), attrs: { for: 'dm-sort' } }), sort),
         ),
         count,
         live.el,
@@ -240,11 +279,14 @@ export function renderDm(el: HTMLElement, d: ExportData, sub: string | null = nu
       h(
         'section',
         { class: 'dm-section', attrs: { 'aria-labelledby': 'dm-group-title' } },
-        h('h2', { class: 'panel__title', text: '단체방', attrs: { id: 'dm-group-title' } }),
-        h('p', { class: 'muted', text: '단체방은 사람별로 나누지 않고 내 참여량만 보여줘요.' }),
-        list(groups, groupRow, { label: '단체방 목록', empty: emptyState('단체방이 없어요', '이 내보내기에는 3명 이상이 참여한 대화가 없어요.') }),
+        h('h2', { class: 'panel__title', text: L('단체방', 'Group chats'), attrs: { id: 'dm-group-title' } }),
+        h('p', { class: 'muted', text: L('단체방은 사람별로 나누지 않고 내 참여량만 보여줘요.', 'For group chats, only your share is shown, not each person.') }),
+        list(groups, groupRow, {
+          label: L('단체방 목록', 'Group chat list'),
+          empty: emptyState(L('단체방이 없어요', 'No group chats'), L('이 내보내기에는 3명 이상이 참여한 대화가 없어요.', 'This export has no chats with 3 or more people.')),
+        }),
       ),
-      panel(h('h2', { class: 'panel__title', text: '계산 기준' }), h('ul', { class: 'dm-criteria' }, ...criteria().map((c) => h('li', { text: c })))),
+      panel(h('h2', { class: 'panel__title', text: L('계산 기준', 'How this is calculated') }), h('ul', { class: 'dm-criteria' }, ...criteria().map((c) => h('li', { text: c })))),
     )
     ;((restore as HTMLElement | null) ?? title).focus() // 상세에서 돌아오면 누른 행으로
   }
@@ -252,24 +294,33 @@ export function renderDm(el: HTMLElement, d: ExportData, sub: string | null = nu
   function showDetail(p: PartnerStats): void {
     const heading = h('h2', { class: 'dm-detail__title', attrs: { tabindex: '-1' } }, partnerName(p))
     const toList = button('', () => (fromList ? history.back() : (location.hash = '#dm')), 'quiet')
-    toList.append(h('span', { text: '←', attrs: { 'aria-hidden': 'true' } }), ' 대화 상대 목록')
+    toList.append(h('span', { text: '←', attrs: { 'aria-hidden': 'true' } }), L(' 대화 상대 목록', ' Back to chats'))
     const starts = p.initiatedByMe === null ? 0 : Math.round(p.initiatedByMe * p.sessions)
     el.replaceChildren(
-      viewTitle('DM 관계'),
+      viewTitle(L('DM 관계', 'DMs')),
       toList,
       h(
         'article',
         { class: 'dm-detail' },
         heading,
         h('p', { class: 'muted', text: `${day(p.first)} – ${day(p.last)}` }),
-        p.drifted ? h('p', { class: 'muted' }, badge('멀어진 사람'), ' ', estimateBadge(DRIFT_REASON), ` ${driftRule(DM_DEFAULTS)}`) : null,
-        isVanished(p) ? h('p', { class: 'muted', text: `상대 이름이 "Instagram 사용자"로 바뀐 대화예요. ${VANISHED_REASON}.` }) : null,
+        p.drifted ? h('p', { class: 'muted' }, badge(L('멀어진 사람', 'Drifted apart')), ' ', estimateBadge(driftReason()), ` ${driftRule(DM_DEFAULTS)}`) : null,
+        isVanished(p)
+          ? h('p', {
+              class: 'muted',
+              text: L(`상대 이름이 "Instagram 사용자"로 바뀐 대화예요. ${vanishedReason()}.`, `The other person's name in this chat changed to "Instagram User". ${vanishedReason()}.`),
+            })
+          : null,
         statGrid(
-          stat('총 메시지', p.total, `나 ${fmt(p.mine)} / 상대 ${fmt(p.theirs)}`),
-          stat('내가 먼저 말 건 비율', p.initiatedByMe === null ? null : pct(p.initiatedByMe), `대화 ${fmt(p.sessions)}번 중 ${fmt(starts)}번`),
-          textStat('내 답장 중앙값', p.myReplyMin === null ? null : fmtMinutes(p.myReplyMin)),
-          textStat('상대 답장 중앙값', p.theirReplyMin === null ? null : fmtMinutes(p.theirReplyMin)),
-          textStat('마지막 대화', day(p.last)),
+          stat(L('총 메시지', 'Total messages'), p.total, L(`나 ${fmt(p.mine)} / 상대 ${fmt(p.theirs)}`, `You ${fmt(p.mine)} / them ${fmt(p.theirs)}`)),
+          stat(
+            L('내가 먼저 말 건 비율', 'Chats you started'),
+            p.initiatedByMe === null ? null : pct(p.initiatedByMe),
+            L(`대화 ${fmt(p.sessions)}번 중 ${fmt(starts)}번`, `${fmt(starts)} of ${plural(p.sessions, 'conversation', 'conversations')}`),
+          ),
+          textStat(L('내 답장 중앙값', 'Your median reply time'), p.myReplyMin === null ? null : fmtMinutes(p.myReplyMin)),
+          textStat(L('상대 답장 중앙값', 'Their median reply time'), p.theirReplyMin === null ? null : fmtMinutes(p.theirReplyMin)),
+          textStat(L('마지막 대화', 'Last chat'), day(p.last)),
         ),
         monthlyChart(p.monthly),
         h('ul', { class: 'dm-criteria muted' }, ...criteria().slice(0, 2).map((c) => h('li', { text: c }))),

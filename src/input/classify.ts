@@ -1,3 +1,4 @@
+import { L } from '../i18n'
 import { PARSERS } from '../parse/export'
 
 /**
@@ -56,13 +57,13 @@ export function diagnostics(names: string[], error: string, userAgent: string, s
   const all = [...new Set(names.filter((n) => n.includes('/')).map((n) => n.slice(0, n.indexOf('/')).replace(/^(instagram|facebook)-.*/i, '$1-…')))]
   const known = all.filter((t) => KNOWN_TOP.has(t) || FACEBOOK_TOP.test(t) || /^(instagram|facebook)-…$/i.test(t)).sort()
   const other = all.length - known.length
-  const tops = [...known, ...(other ? [`기타 ${other}개`] : [])]
+  const tops = [...known, ...(other ? [L(`기타 ${other}개`, `${other} other`)] : [])]
   return [
-    `오류 종류: ${error}`,
-    `최상위 폴더: ${tops.join(', ') || '없음'}`,
-    `JSON 개수: ${names.filter((n) => /\.json$/i.test(n)).length}`,
-    ...(skipped ? [`읽지 못한 JSON: ${skipped}`] : []),
-    `브라우저: ${browserKind(userAgent)}`,
+    `${L('오류 종류', 'Error')}: ${error}`,
+    `${L('최상위 폴더', 'Top folders')}: ${tops.join(', ') || L('없음', 'none')}`,
+    `${L('JSON 개수', 'JSON files')}: ${names.filter((n) => /\.json$/i.test(n)).length}`,
+    ...(skipped ? [`${L('읽지 못한 JSON', 'Unreadable JSON')}: ${skipped}`] : []),
+    `${L('브라우저', 'Browser')}: ${browserKind(userAgent)}`,
   ].join('\n')
 }
 
@@ -70,10 +71,10 @@ export function diagnostics(names: string[], error: string, userAgent: string, s
 export function browserKind(ua: string): string {
   const app =
     [
-      [/NAVER\(/, 'NAVER 앱'],
-      [/KAKAOTALK/i, 'KakaoTalk 앱'],
-      [/Instagram/, 'Instagram 앱'],
-      [/FBAN|FBAV/, 'Facebook 앱'],
+      [/NAVER\(/, L('NAVER 앱', 'NAVER app')],
+      [/KAKAOTALK/i, L('KakaoTalk 앱', 'KakaoTalk app')],
+      [/Instagram/, L('Instagram 앱', 'Instagram app')],
+      [/FBAN|FBAV/, L('Facebook 앱', 'Facebook app')],
       [/SamsungBrowser/, 'Samsung Internet'],
       [/Edg(e|A|iOS)?\//, 'Edge'],
       [/Firefox|FxiOS/, 'Firefox'],
@@ -89,6 +90,6 @@ export function browserKind(ua: string): string {
       [/Windows/, 'Windows'],
       [/Linux/, 'Linux'],
     ] as const
-  const find = (list: readonly (readonly [RegExp, string])[]) => list.find(([re]) => re.test(ua))?.[1] ?? '알 수 없음'
+  const find = (list: readonly (readonly [RegExp, string])[]) => list.find(([re]) => re.test(ua))?.[1] ?? L('알 수 없음', 'unknown')
   return `${find(app)} (${find(os)})`
 }

@@ -1,3 +1,4 @@
+import { L } from '../i18n'
 import { cardAlt, cardData, cardLines, topPartner, type CardData } from '../metrics/card'
 import type { ExportData } from '../parse/types'
 import { button, emptyState, errorBox, h } from './components'
@@ -32,7 +33,7 @@ export function drawCard(canvas: HTMLCanvasElement, c: CardData): void {
   ctx.fillRect(0, 0, CARD_W, CARD_H)
 
   // 머리: 제품명
-  text('팔로우노트', M, 248, 72, 900, color.text)
+  text(L('팔로우노트', 'FollowNote'), M, 248, 72, 900, color.text)
   text('for Instagram', M, 312, 36, 700, color.muted)
 
   // 지표 칸: 이름표 / 큰 숫자 / 보조 설명
@@ -51,8 +52,8 @@ export function drawCard(canvas: HTMLCanvasElement, c: CardData): void {
     y += PH + GAP
   })
 
-  text('Instagram 내보내기 파일을 이 기기에서만 분석했어요', CARD_W / 2, CARD_H - 160, 30, 600, color.muted, 'center')
-  text('Meta·Instagram과 무관', CARD_W / 2, CARD_H - 110, 30, 600, color.muted, 'center')
+  text(L('Instagram 내보내기 파일을 이 기기에서만 분석했어요', 'Instagram export analyzed only on this device'), CARD_W / 2, CARD_H - 160, 30, 600, color.muted, 'center')
+  text(L('Meta·Instagram과 무관', 'Not affiliated with Meta or Instagram'), CARD_W / 2, CARD_H - 110, 30, 600, color.muted, 'center')
 }
 
 const toPng = (canvas: HTMLCanvasElement): Promise<Blob | null> => new Promise((r) => canvas.toBlob(r, 'image/png'))
@@ -78,7 +79,7 @@ async function savePng(blob: Blob, url: string): Promise<'shared' | 'downloaded'
 
 /** 머리글에 붙일 "결과 카드 만들기" 버튼. 누르면 미리보기·옵션·저장이 든 대화상자를 연다. */
 export function cardButton(d: ExportData): HTMLButtonElement {
-  const btn = button('결과 카드 만들기', () => openCardDialog(d, btn), 'quiet')
+  const btn = button(L('결과 카드 만들기', 'Result card'), () => openCardDialog(d, btn), 'quiet')
   return btn
 }
 
@@ -92,8 +93,8 @@ function openCardDialog(d: ExportData, trigger: HTMLElement): void {
   const img = h('img', { class: 'card-dialog__preview', attrs: { width: String(CARD_W), height: String(CARD_H), alt: '' } })
   const status = h('p', { class: 'card-dialog__status', attrs: { role: 'status' } })
   const warning = h('p', { class: 'card-dialog__warning', attrs: { 'aria-live': 'polite' } })
-  const save = button('PNG 저장', () => void onSave(), 'primary')
-  const close = button('닫기', () => dialog.close(), 'secondary')
+  const save = button(L('PNG 저장', 'Save PNG'), () => void onSave(), 'primary')
+  const close = button(L('닫기', 'Close'), () => dialog.close(), 'secondary')
   const body = h('div', { class: 'card-dialog__body' })
 
   const option = partner
@@ -105,19 +106,24 @@ function openCardDialog(d: ExportData, trigger: HTMLElement): void {
           on: {
             change: (e) => {
               showPartner = (e.target as HTMLInputElement).checked
-              warning.textContent = showPartner ? '다른 사람 이름이 이미지에 들어가요. 공유하기 전에 한 번 더 확인하세요.' : ''
+              warning.textContent = showPartner ? L('다른 사람 이름이 이미지에 들어가요. 공유하기 전에 한 번 더 확인하세요.', "Someone else's name will be in the image. Check it again before you share.") : ''
               void render()
             },
           },
         }),
-        '가장 많이 대화한 상대 이름 넣기',
+        L('가장 많이 대화한 상대 이름 넣기', 'Include the name of the person you talk to most'),
       )
     : null
 
   async function render(): Promise<void> {
     const c = cardData(d, { showPartner })
     if (!cardLines(c).length) {
-      body.replaceChildren(emptyState('카드에 넣을 숫자가 없어요', '팔로워·팔로잉 목록이나 메시지가 든 내보내기를 올리면 카드를 만들 수 있어요.'))
+      body.replaceChildren(
+        emptyState(
+          L('카드에 넣을 숫자가 없어요', 'No numbers for a card yet'),
+          L('팔로워·팔로잉 목록이나 메시지가 든 내보내기를 올리면 카드를 만들 수 있어요.', 'Upload an export with your followers and following lists or messages to make a card.'),
+        ),
+      )
       save.hidden = true
       return
     }
@@ -125,7 +131,12 @@ function openCardDialog(d: ExportData, trigger: HTMLElement): void {
     drawCard(canvas, c)
     const next = await toPng(canvas)
     if (!next) {
-      body.replaceChildren(errorBox('이미지를 만들지 못했어요', '브라우저 메모리가 부족할 수 있어요. 다른 탭을 닫고 다시 열어 보세요.'))
+      body.replaceChildren(
+        errorBox(
+          L('이미지를 만들지 못했어요', "Couldn't make the image"),
+          L('브라우저 메모리가 부족할 수 있어요. 다른 탭을 닫고 다시 열어 보세요.', 'Your browser may be low on memory. Close other tabs and open this again.'),
+        ),
+      )
       return
     }
     if (url) URL.revokeObjectURL(url)
@@ -139,16 +150,16 @@ function openCardDialog(d: ExportData, trigger: HTMLElement): void {
   async function onSave(): Promise<void> {
     if (!blob || save.getAttribute('aria-disabled') === 'true') return
     const r = await savePng(blob, url)
-    status.textContent = r === 'shared' ? '공유했어요.' : r === 'downloaded' ? `${FILE_NAME} 파일을 내려받았어요.` : ''
+    status.textContent = r === 'shared' ? L('공유했어요.', 'Shared.') : r === 'downloaded' ? L(`${FILE_NAME} 파일을 내려받았어요.`, `Downloaded ${FILE_NAME}.`) : ''
   }
 
   body.replaceChildren(img, ...(option ? [option, warning] : []))
-  const title = h('h2', { class: 'card-dialog__title', text: '결과 카드', attrs: { id: 'card-dialog-title', tabindex: '-1' } })
+  const title = h('h2', { class: 'card-dialog__title', text: L('결과 카드', 'Result card'), attrs: { id: 'card-dialog-title', tabindex: '-1' } })
   const dialog = h(
     'dialog',
     { class: 'card-dialog', attrs: { 'aria-labelledby': 'card-dialog-title' } },
     title,
-    h('p', { class: 'muted', text: '숫자만 담은 이미지예요. 다른 사람 아이디와 이름은 기본으로 넣지 않아요.' }),
+    h('p', { class: 'muted', text: L('숫자만 담은 이미지예요. 다른 사람 아이디와 이름은 기본으로 넣지 않아요.', "This image has numbers only. Other people's usernames and names are left out by default.") }),
     body,
     status,
     h('div', { class: 'card-dialog__actions' }, save, close),

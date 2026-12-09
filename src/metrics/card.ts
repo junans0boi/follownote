@@ -1,3 +1,4 @@
+import { L, locale, plural } from '../i18n'
 import type { ExportData } from '../parse/types'
 import { activeHour, dmStats, dmTotals } from './dm'
 import { followStatus } from './follow'
@@ -35,18 +36,22 @@ export function topPartner(d: ExportData): string | null {
   return dmStats(d.threads, d.me.name, d.exportedAt).find((p) => !VANISHED_NAMES.includes(p.partner))?.partner ?? null
 }
 
-export const hourLabel = (h: number): string => `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}시`
-const num = (n: number): string => n.toLocaleString('ko-KR')
+export const hourLabel = (h: number): string => L(`${h < 12 ? '오전' : '오후'} ${h % 12 || 12}시`, `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`)
+const num = (n: number): string => n.toLocaleString(locale())
 
 /** 카드에 그릴 줄. 데이터가 없는 항목은 빠진다. 그리기(ui/card.ts)와 대체 텍스트가 같은 줄을 쓴다. */
 export function cardLines(c: CardData): CardLine[] {
   const lines: CardLine[] = []
-  if (c.mutual) lines.push({ label: '맞팔률', value: `${c.mutual.rate}%`, note: `팔로잉 ${num(c.mutual.following)}명 중 ${num(c.mutual.mutual)}명` })
-  if (c.dm) lines.push({ label: 'DM 총량', value: `${num(c.dm.total)}건`, note: `대화 ${num(c.dm.threads)}개` })
-  if (c.topHour !== null) lines.push({ label: '가장 활발한 시간대', value: hourLabel(c.topHour), note: '메시지를 가장 많이 주고받은 시간' })
-  if (c.partner) lines.push({ label: '가장 많이 대화한 상대', value: c.partner })
+  if (c.mutual) lines.push({
+      label: L('맞팔률', 'Follow-back rate'),
+      value: `${c.mutual.rate}%`,
+      note: L(`팔로잉 ${num(c.mutual.following)}명 중 ${num(c.mutual.mutual)}명`, `${num(c.mutual.mutual)} of ${plural(c.mutual.following, 'person', 'people')} you follow`),
+    })
+  if (c.dm) lines.push({ label: L('DM 총량', 'Total DMs'), value: L(`${num(c.dm.total)}건`, num(c.dm.total)), note: L(`대화 ${num(c.dm.threads)}개`, plural(c.dm.threads, 'chat', 'chats')) })
+  if (c.topHour !== null) lines.push({ label: L('가장 활발한 시간대', 'Most active hour'), value: hourLabel(c.topHour), note: L('메시지를 가장 많이 주고받은 시간', 'When you send and get the most messages') })
+  if (c.partner) lines.push({ label: L('가장 많이 대화한 상대', 'Person you talk to most'), value: c.partner })
   return lines
 }
 
 /** 미리보기 img의 alt. */
-export const cardAlt = (c: CardData): string => `팔로우노트 결과 카드. ${cardLines(c).map((l) => `${l.label} ${l.value}`).join(', ')}`
+export const cardAlt = (c: CardData): string => `${L('팔로우노트 결과 카드', 'FollowNote result card')}. ${cardLines(c).map((l) => `${l.label} ${l.value}`).join(', ')}`

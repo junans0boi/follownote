@@ -1,4 +1,5 @@
 // 공용 UI 부품. 모든 화면은 이것으로 DOM을 만든다. 데이터는 textContent로만 넣는다 (HTML 문자열 금지).
+import { L, locale } from '../i18n'
 
 type Child = Node | string | number | null | undefined | false
 interface Props {
@@ -20,7 +21,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = 
 }
 
 /** 숫자를 한국어 자리 구분으로. 1234 → "1,234" */
-export const fmt = (n: number): string => n.toLocaleString('ko-KR')
+export const fmt = (n: number): string => n.toLocaleString(locale())
 
 export type BadgeTone = 'neutral' | 'estimate' | 'unavailable'
 
@@ -34,7 +35,7 @@ export function badge(text: string, tone: BadgeTone = 'neutral'): HTMLElement {
  * reason은 화면 읽기 프로그램과 툴팁에 쓰인다. 근거는 화면에도 글로 함께 보여준다.
  */
 export function estimateBadge(reason?: string): HTMLElement {
-  const el = badge('추정', 'estimate')
+  const el = badge(L('추정', 'Estimate'), 'estimate')
   if (reason) {
     el.title = reason
     el.append(h('span', { class: 'sr-only', text: ` (${reason})` }))
@@ -43,7 +44,7 @@ export function estimateBadge(reason?: string): HTMLElement {
 }
 
 /** "제공 불가" 배지. 내보내기에 데이터가 없어 어떤 방법으로도 보여줄 수 없는 기능에 붙인다. */
-export const unavailableBadge = (): HTMLElement => badge('제공 불가', 'unavailable')
+export const unavailableBadge = (): HTMLElement => badge(L('제공 불가', 'Not available'), 'unavailable')
 
 export type ButtonVariant = 'primary' | 'secondary' | 'quiet'
 
@@ -53,7 +54,7 @@ export function button(label: string, onClick: () => void, variant: ButtonVarian
 
 /** 큰 숫자 하나와 이름표. 요약 화면의 지표 칸. value가 null이면 "데이터 없음"을 보여준다. */
 export function stat(label: string, value: number | string | null, note?: string): HTMLElement {
-  const shown = value === null ? '데이터 없음' : typeof value === 'number' ? fmt(value) : value
+  const shown = value === null ? L('데이터 없음', 'No data') : typeof value === 'number' ? fmt(value) : value
   return h(
     'div',
     { class: 'stat' },
@@ -71,7 +72,7 @@ export const statGrid = (...stats: HTMLElement[]): HTMLElement => h('dl', { clas
  * row는 한 항목의 내용(문자열 또는 노드)을 만든다. 긴 목록의 검색·정렬은 호출하는 쪽에서 items를 걸러 넘긴다.
  */
 export function list<T>(items: T[], row: (item: T) => Child, opts: { label: string; empty?: HTMLElement }): HTMLElement {
-  if (items.length === 0) return opts.empty ?? emptyState('항목이 없어요')
+  if (items.length === 0) return opts.empty ?? emptyState(L('항목이 없어요', 'Nothing here'))
   return h('ul', { class: 'list', attrs: { 'aria-label': opts.label } }, ...items.map((it) => h('li', { class: 'list__row' }, row(it))))
 }
 
@@ -125,18 +126,21 @@ export function announcer(): { el: HTMLElement; say: (text: string) => void } {
 export function noDmData(skippedLoose = false): HTMLElement {
   if (skippedLoose)
     return emptyState(
-      'DM을 읽지 못했어요',
-      '낱개 파일로는 DM을 읽을 수 없어요. ZIP을 압축 풀지 말고 그대로 올려 주세요. 대화마다 같은 이름의 파일(message_1.json)이 있어서 폴더 구조가 필요해요.',
+      L('DM을 읽지 못했어요', "Couldn't read your DMs"),
+      L(
+        '낱개 파일로는 DM을 읽을 수 없어요. ZIP을 압축 풀지 말고 그대로 올려 주세요. 대화마다 같은 이름의 파일(message_1.json)이 있어서 폴더 구조가 필요해요.',
+        "DMs can't be read from loose files. Upload the ZIP as it is, without unzipping it. Every chat has a file with the same name (message_1.json), so the folder structure is needed.",
+      ),
     )
   return emptyState(
-    'DM 데이터 없음',
-    '이 내보내기에는 메시지가 들어 있지 않아요. 아래처럼 다시 받아서 올리면 볼 수 있어요.',
+    L('DM 데이터 없음', 'No DM data'),
+    L('이 내보내기에는 메시지가 들어 있지 않아요. 아래처럼 다시 받아서 올리면 볼 수 있어요.', "This export doesn't include messages. Request it again as shown below and upload it to see them."),
     h(
       'ol',
       { class: 'steps' },
-      h('li', { text: 'Instagram 계정 센터에서 "내 정보 다운로드"를 다시 요청합니다.' }),
-      h('li', {}, '받을 정보에 ', h('strong', { text: '"메시지"' }), '를 포함하고, 형식은 JSON, 기간은 "전체"를 고릅니다.'),
-      h('li', { text: '받은 ZIP을 "다른 파일 열기"로 올립니다.' }),
+      h('li', { text: L('Instagram 계정 센터에서 "내 정보 다운로드"를 다시 요청합니다.', 'In the Instagram Accounts Center, request "Download your information" again.') }),
+      h('li', {}, L('받을 정보에 ', 'Include '), h('strong', { text: L('"메시지"', '"Messages"') }), L('를 포함하고, 형식은 JSON, 기간은 "전체"를 고릅니다.', ', choose JSON as the format and "All time" as the date range.')),
+      h('li', { text: L('받은 ZIP을 "다른 파일 열기"로 올립니다.', 'Upload the ZIP you get with "New file".') }),
     ),
   )
 }
